@@ -1,0 +1,430 @@
+"""Platform REST API (FastAPI)."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import time
+from collections import defaultdict
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
+from pydantic import BaseModel, Field
+from sqlalchemy import case, func, select
+from sqlalchemy.orm import Session
+from sse_starlette.sse import EventSourceResponse
+
+from rcp.config import REPO_ROOT, get_settings
+from rcp.db import SessionLocal
+from rcp.logging import configure_logging, get_logger
+from rcp.models import (
+    Anomaly,
+    Approval,
+    Dependency,
+    Deployment,
+    FaultInjection,
+    Incident,
+    Investigation,
+    InvestigationStep,
+    LocalizationResult,
+    LogRecord,
+    Patch,
+    Service,
+    ServiceWindow,
+    Span,
+)
+from services.api import serializers as ser
+from services.api.deps import executor, get_db
+from services.investigation.agent import run_investigation, start_investigation
+from services.verification.approval import ApprovalError, decide
+from services.verification.sandbox import SandboxUnavailable, select_backend
+from services.verification.verifier import verify
+
+configure_logging(get_settings().log_level)
+log = get_logger("rcp.api")
+app = FastAPI(title="Software Failure Intelligence API", version="0.1.0")
+app.add_middleware(CORSMiddleware, allow_origins=get_settings().api_cors_origins, allow_methods=["*"],
+                   allow_headers=["*"])
+
+HTTP_REQUESTS = Counter("rcp_api_requests_total", "API requests", ["route", "status"])
+HTTP_LATENCY = Histogram("rcp_api_request_seconds", "API latency", ["route"])
+INVESTIGATIONS = Counter("rcp_investigations_total", "Investigations by outcome", ["status"])
+
+
+@app.middleware("http")
+async def metrics_mw(request: Request, call_next):
+    started = time.perf_counter()
+    response = await call_next(request)
+    route = request.scope.get("route")
+    path = getattr(route, "path", "unmatched")
+    HTTP_REQUESTS.labels(path, str(response.status_code)).inc()
+    HTTP_LATENCY.labels(path).observe(time.perf_counter() - started)
+    return response
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics() -> Response:
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+
+@app.get("/api/health")
+def health(db: Session = Depends(get_db)) -> dict[str, Any]:
+    db.execute(select(1))
+    s = get_settings()
+    try:
+        sandbox = select_backend(s).name
+    except SandboxUnavailable:
+        sandbox = "unavailable"
+    return {"status": "ok", "llm_provider": s.llm_provider, "sandbox": sandbox}
+
+
+# ------------------------------------------------------------------------- overview --
+def _load_results() -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    rd = get_settings().results_dir
+    for name in ("summary.json", "summary_quick.json"):
+        if (rd / name).exists():
+            out["offline"] = json.loads((rd / name).read_text())
+            break
+    if (rd / "live_benchmark.json").exists():
+        out["live"] = json.loads((rd / "live_benchmark.json").read_text())
+    return out
+
+
+@app.get("/api/overview")
+def overview(db: Session = Depends(get_db)) -> dict[str, Any]:
+    incidents = db.scalars(select(Incident).order_by(Incident.started_at.desc())).all()
+    invs = db.scalars(select(Investigation)).all()
+    ttr = [(i.resolved_at - i.started_at).total_seconds() for i in incidents if i.resolved_at is not None]
+    mttr = float(np.mean(ttr)) if ttr else None
+    by_id = {i.id: i for i in incidents}
+    diag: list[float] = []
+    for inv in invs:
+        if inv.finished_at is not None and inv.status == "completed" and inv.incident_id in by_id:
+            diag.append((inv.finished_at - by_id[inv.incident_id].started_at).total_seconds())
+    inv_secs = [float(inv.report["investigation_seconds"]) for inv in invs
+                if inv.report and inv.report.get("investigation_seconds") is not None]
+    approvals = db.scalars(select(Approval)).all()
+    results = _load_results()
+    model = {}
+    if "offline" in results:
+        r = results["offline"]
+        det = r["detection"][r["best_detector"]]["test"]["event"]
+        loc = r["localization"]["methods"]
+        model = {"best_detector": r["best_detector"], "detection_precision": det["precision"],
+                 "detection_recall": det["recall"],
+                 "graphsage_top1": loc["graphsage"]["test"]["top1"]["mean"],
+                 "graphsage_top3": loc["graphsage"]["test"]["top3"]["mean"],
+                 "best_heuristic_top1": max(v["test"]["top1"] for k, v in loc.items() if v["kind"] == "baseline")}
+    sev: dict[str, int] = defaultdict(int)
+    for i in incidents:
+        sev[i.severity] += 1
+    windows = db.execute(select(ServiceWindow.window_start, func.sum(ServiceWindow.request_count),
+                                func.sum(ServiceWindow.error_count))
+                         .group_by(ServiceWindow.window_start).order_by(ServiceWindow.window_start)).all()
+    anomalies = db.execute(select(Anomaly.window_start, func.count()).group_by(Anomaly.window_start)).all()
+    an_map = {w: c for w, c in anomalies}
+    return {
+        "totals": {"incidents": len(incidents),
+                   "open_incidents": sum(i.status not in ("resolved",) for i in incidents),
+                   "active_investigations": sum(i.status in ("queued", "running") for i in invs),
+                   "anomalies": db.scalar(select(func.count()).select_from(Anomaly)),
+                   "services": db.scalar(select(func.count()).select_from(Service)),
+                   "verified_patches": db.scalar(select(func.count()).select_from(Patch).where(
+                       Patch.status.in_(["verified", "approved"]))),
+                   "spans": db.scalar(select(func.count()).select_from(Span)),
+                   "logs": db.scalar(select(func.count()).select_from(LogRecord))},
+        "mttr_seconds": mttr,
+        "mean_time_to_diagnosis_seconds": float(np.mean(diag)) if diag else None,
+        "mean_investigation_seconds": float(np.mean(inv_secs)) if inv_secs else None,
+        "fix_acceptance_rate": (sum(a.decision == "approved" for a in approvals) / len(approvals)) if approvals else None,
+        "human_decisions": len(approvals),
+        "severity": dict(sev),
+        "model": model,
+        "recent_incidents": [ser.incident_brief(i) for i in incidents[:8]],
+        "traffic": [{"t": w, "requests": int(r or 0), "errors": int(e or 0), "anomalies": an_map.get(w, 0)}
+                    for w, r, e in windows],
+    }
+
+
+# ------------------------------------------------------------------------ incidents --
+@app.get("/api/incidents")
+def list_incidents(status: str | None = None, db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    q = select(Incident).order_by(Incident.started_at.desc())
+    if status:
+        q = q.where(Incident.status == status)
+    return [ser.incident_brief(i) for i in db.scalars(q)]
+
+
+@app.get("/api/incidents/{incident_id}")
+def get_incident(incident_id: int, db: Session = Depends(get_db)) -> dict[str, Any]:
+    inc = db.get(Incident, incident_id)
+    if inc is None:
+        raise HTTPException(404, "incident not found")
+    loc = {r.method: r.ranking for r in db.scalars(select(LocalizationResult).where(
+        LocalizationResult.incident_id == incident_id))}
+    lo = inc.started_at - timedelta(minutes=2)
+    hi = inc.started_at + timedelta(minutes=3)
+    series: dict[str, list[dict]] = defaultdict(list)
+    for w in db.scalars(select(ServiceWindow).where(ServiceWindow.window_start.between(lo, hi))
+                        .order_by(ServiceWindow.window_start)):
+        series[w.service].append({"t": w.window_start, "error_rate": w.error_count / max(1, w.request_count),
+                                  "p95_ms": w.latency_p95_ms, "requests": w.request_count, "cpu": w.cpu_percent,
+                                  "memory_mb": w.memory_mb, "deploy": w.deploy_event})
+    deploys = []
+    last_commit: dict[str, str] = {}
+    for d in db.scalars(select(Deployment).where(Deployment.deployed_at <= hi).order_by(Deployment.deployed_at)):
+        changed = last_commit.get(d.service) not in (None, d.commit_hash)
+        last_commit[d.service] = d.commit_hash
+        if changed and d.deployed_at >= lo - timedelta(minutes=30):
+            deploys.append(d)  # only deployments that changed what a service runs
+    invs = db.scalars(select(Investigation).where(Investigation.incident_id == incident_id)
+                      .order_by(Investigation.id.desc())).all()
+    label = db.get(FaultInjection, inc.injection_id) if inc.injection_id else None
+    return {**ser.incident_brief(inc), "summary": inc.summary,
+            "anomalies": [ser.anomaly(a) for a in sorted(inc.anomalies, key=lambda a: a.window_start)],
+            "localization": loc, "series": series,
+            "deployments": [{"service": d.service, "commit": d.commit_hash, "deployed_at": d.deployed_at}
+                            for d in deploys],
+            "investigations": [ser.investigation(i, with_steps=False) for i in invs],
+            "evaluation_label": {"scenario": label.scenario, "fault_type": label.fault_type,
+                                 "root_cause": label.target_service, "started_at": label.started_at}
+            if label else None}
+
+
+@app.get("/api/incidents/{incident_id}/logs")
+def incident_logs(incident_id: int, service: str | None = None, level: str | None = None,
+                  q: str | None = None, limit: int = Query(100, le=500), db: Session = Depends(get_db)):
+    inc = db.get(Incident, incident_id)
+    if inc is None:
+        raise HTTPException(404, "incident not found")
+    stmt = select(LogRecord).where(LogRecord.ts.between(inc.started_at - timedelta(seconds=30),
+                                                         inc.started_at + timedelta(minutes=3)))
+    if service:
+        stmt = stmt.where(LogRecord.service == service)
+    if level:
+        stmt = stmt.where(LogRecord.level == level.upper())
+    if q:
+        stmt = stmt.where(LogRecord.message.ilike(f"%{q}%"))
+    rows = db.scalars(stmt.order_by(LogRecord.ts.desc()).limit(limit)).all()
+    return [{"id": r.id, "ref": f"log:{r.id}", "ts": r.ts, "service": r.service, "level": r.level,
+             "message": r.message, "trace_id": r.trace_id, "exception": r.exception} for r in rows]
+
+
+@app.get("/api/logs/{log_id}")
+def get_log(log_id: int, db: Session = Depends(get_db)):
+    r = db.get(LogRecord, log_id)
+    if r is None:
+        raise HTTPException(404, "log not found")
+    return {"id": r.id, "ts": r.ts, "service": r.service, "level": r.level, "message": r.message,
+            "trace_id": r.trace_id, "span_id": r.span_id, "exception": r.exception, "attributes": r.attributes}
+
+
+@app.get("/api/traces/{trace_id}")
+def get_trace(trace_id: str, db: Session = Depends(get_db)):
+    spans = db.scalars(select(Span).where(Span.trace_id == trace_id).order_by(Span.start_time)).all()
+    if not spans:
+        raise HTTPException(404, "trace not found")
+    t0 = spans[0].start_time
+    return {"trace_id": trace_id, "spans": [
+        {"span_id": s.span_id, "parent_span_id": s.parent_span_id, "service": s.service, "name": s.name,
+         "kind": s.kind, "offset_ms": (s.start_time - t0).total_seconds() * 1000, "duration_ms": s.duration_ms,
+         "status": s.status_code, "http_status": s.http_status, "peer": s.peer_service,
+         "exception": s.attributes.get("exception.type"), "exception_message": s.attributes.get("exception.message")}
+        for s in spans]}
+
+
+# ---------------------------------------------------------------------------- graph --
+@app.get("/api/graph")
+def service_graph(incident_id: int | None = None, db: Session = Depends(get_db)) -> dict[str, Any]:
+    services = db.scalars(select(Service)).all()
+    deps = db.scalars(select(Dependency)).all()
+    inc = db.get(Incident, incident_id) if incident_id else db.scalars(
+        select(Incident).order_by(Incident.started_at.desc())).first()
+    probs: dict[str, float] = {}
+    if inc:
+        r = db.scalars(select(LocalizationResult).where(LocalizationResult.incident_id == inc.id,
+                                                        LocalizationResult.method == "graphsage")).first()
+        if r:
+            probs = {x["service"]: x["score"] for x in r.ranking}
+    health: dict[str, dict] = {}
+    edge_err: dict[tuple[str, str], dict] = {}
+    if inc:
+        lo, hi = inc.started_at, inc.started_at + timedelta(minutes=2)
+        for svc, req, err, p95 in db.execute(
+                select(ServiceWindow.service, func.sum(ServiceWindow.request_count), func.sum(ServiceWindow.error_count),
+                       func.avg(ServiceWindow.latency_p95_ms)).where(ServiceWindow.window_start.between(lo, hi))
+                .group_by(ServiceWindow.service)):
+            health[svc] = {"error_rate": (err or 0) / max(1, req or 0), "p95_ms": float(p95 or 0),
+                           "requests": int(req or 0)}
+        for src, dst, n, nerr in db.execute(
+                select(Span.service, Span.peer_service, func.count(),
+                       func.sum(case((Span.status_code == "ERROR", 1), else_=0)))
+                .where(Span.kind == "CLIENT", Span.start_time.between(lo, hi)).group_by(Span.service, Span.peer_service)):
+            edge_err[(src, dst)] = {"calls": int(n), "errors": int(nerr or 0)}
+    return {
+        "incident_id": inc.id if inc else None,
+        "nodes": [{"id": s.name, "kind": s.kind, "fault_probability": probs.get(s.name),
+                   "health": health.get(s.name)} for s in services],
+        "edges": [{"source": d.source, "target": d.target, "call_count": d.call_count,
+                   **edge_err.get((d.source, d.target), {"calls": 0, "errors": 0})} for d in deps],
+    }
+
+
+# ------------------------------------------------------------------- investigations --
+def _run_bg(inv_id: int) -> None:
+    try:
+        run_investigation(inv_id)
+        INVESTIGATIONS.labels("completed").inc()
+    except Exception:  # noqa: BLE001 - recorded on the investigation row
+        INVESTIGATIONS.labels("failed").inc()
+
+
+@app.post("/api/incidents/{incident_id}/investigate", status_code=202)
+def investigate(incident_id: int, db: Session = Depends(get_db)) -> dict[str, Any]:
+    if db.get(Incident, incident_id) is None:
+        raise HTTPException(404, "incident not found")
+    running = db.scalars(select(Investigation).where(Investigation.incident_id == incident_id,
+                                                     Investigation.status.in_(["queued", "running"]))).first()
+    if running:
+        return {"investigation_id": running.id, "status": running.status}
+    inv = start_investigation(db, incident_id)
+    executor.submit(_run_bg, inv.id)
+    return {"investigation_id": inv.id, "status": "queued"}
+
+
+@app.get("/api/investigations")
+def list_investigations(db: Session = Depends(get_db)):
+    return [ser.investigation(i, with_steps=False)
+            for i in db.scalars(select(Investigation).order_by(Investigation.id.desc()))]
+
+
+@app.get("/api/investigations/{inv_id}")
+def get_investigation(inv_id: int, db: Session = Depends(get_db)):
+    inv = db.get(Investigation, inv_id)
+    if inv is None:
+        raise HTTPException(404, "investigation not found")
+    patches = db.scalars(select(Patch).where(Patch.investigation_id == inv_id).order_by(Patch.iteration)).all()
+    return {**ser.investigation(inv), "patches": [ser.patch(p) for p in patches]}
+
+
+@app.get("/api/investigations/{inv_id}/events")
+async def investigation_events(inv_id: int, request: Request):
+    """Server-sent events: one event per investigation step, then a final 'done' event."""
+
+    async def gen():
+        last = 0
+        while True:
+            if await request.is_disconnected():
+                return
+            with SessionLocal() as s:
+                steps = s.scalars(select(InvestigationStep).where(InvestigationStep.investigation_id == inv_id,
+                                                                  InvestigationStep.seq > last)
+                                  .order_by(InvestigationStep.seq)).all()
+                inv = s.get(Investigation, inv_id)
+                for st in steps:
+                    last = st.seq
+                    yield {"event": "step", "data": json.dumps(ser.step(st), default=str)}
+                if inv is None or inv.status in ("completed", "failed"):
+                    yield {"event": "done", "data": json.dumps({"status": inv.status if inv else "missing"})}
+                    return
+            await asyncio.sleep(0.5)
+
+    return EventSourceResponse(gen())
+
+
+# -------------------------------------------------------------------------- patches --
+class Decision(BaseModel):
+    reviewer: str = Field(min_length=1, max_length=128)
+    comment: str | None = None
+
+
+@app.get("/api/patches")
+def list_patches(db: Session = Depends(get_db)):
+    return [ser.patch(p) for p in db.scalars(select(Patch).order_by(Patch.id.desc()))]
+
+
+@app.get("/api/patches/{patch_id}")
+def get_patch(patch_id: int, db: Session = Depends(get_db)):
+    p = db.get(Patch, patch_id)
+    if p is None:
+        raise HTTPException(404, "patch not found")
+    approvals = db.scalars(select(Approval).where(Approval.patch_id == patch_id)).all()
+    return {**ser.patch(p, with_log=True), "approvals": [
+        {"decision": a.decision, "reviewer": a.reviewer, "comment": a.comment, "created_at": a.created_at}
+        for a in approvals]}
+
+
+@app.post("/api/patches/{patch_id}/verify", status_code=202)
+def reverify(patch_id: int, db: Session = Depends(get_db)):
+    p = db.get(Patch, patch_id)
+    if p is None:
+        raise HTTPException(404, "patch not found")
+
+    def job() -> None:
+        from rcp.models import VerificationRun
+        with SessionLocal() as s:
+            patch = s.get(Patch, patch_id)
+            assert patch is not None
+            v = verify(get_settings().target_repo, patch.base_commit, patch.diff, select_backend())
+            s.add(VerificationRun(patch_id=patch.id, status=v.status, sandbox=v.sandbox, baseline=v.baseline,
+                                  patched=v.patched, verdict_reason=v.reason, log=v.log[-60000:],
+                                  duration_s=v.duration_s))
+            if patch.status in ("verified", "rejected", "proposed"):
+                patch.status = "verified" if v.status == "passed" else "rejected"
+            s.commit()
+
+    executor.submit(job)
+    return {"status": "queued"}
+
+
+@app.post("/api/patches/{patch_id}/approve")
+def approve(patch_id: int, body: Decision, db: Session = Depends(get_db)):
+    try:
+        p = decide(db, get_settings().target_repo, patch_id, "approved", body.reviewer, body.comment)
+    except ApprovalError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return ser.patch(p)
+
+
+@app.post("/api/patches/{patch_id}/decline")
+def decline(patch_id: int, body: Decision, db: Session = Depends(get_db)):
+    try:
+        p = decide(db, get_settings().target_repo, patch_id, "declined", body.reviewer, body.comment)
+    except ApprovalError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return ser.patch(p)
+
+
+# ----------------------------------------------------------------------- evaluation --
+@app.get("/api/evaluation")
+def evaluation() -> dict[str, Any]:
+    results = _load_results()
+    if not results:
+        raise HTTPException(404, "no experiment results yet: run `make experiments`")
+    return results
+
+
+@app.get("/api/services")
+def list_services(db: Session = Depends(get_db)):
+    return [{"name": s.name, "kind": s.kind, "source_path": s.source_path} for s in db.scalars(select(Service))]
+
+
+# --------------------------------------------------------------- dashboard (static) --
+DIST = REPO_ROOT / "dashboard" / "dist"
+if DIST.exists():
+    app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str) -> FileResponse:
+        target = DIST / path
+        if path and target.is_file() and Path(target).resolve().is_relative_to(DIST.resolve()):
+            return FileResponse(target)
+        return FileResponse(DIST / "index.html")

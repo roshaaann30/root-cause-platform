@@ -1,0 +1,111 @@
+{
+  "config_hash": "97252e072af8",
+  "splits": [
+    {
+      "name": "train",
+      "seed_offset": 10000,
+      "n_topologies": 120,
+      "min_nodes": 8,
+      "max_nodes": 20,
+      "fault_episodes_per_topology": 8,
+      "normal_episodes_per_topology": 2,
+      "n_windows": 30
+    },
+    {
+      "name": "val",
+      "seed_offset": 20000,
+      "n_topologies": 30,
+      "min_nodes": 8,
+      "max_nodes": 20,
+      "fault_episodes_per_topology": 8,
+      "normal_episodes_per_topology": 2,
+      "n_windows": 30
+    },
+    {
+      "name": "test",
+      "seed_offset": 30000,
+      "n_topologies": 40,
+      "min_nodes": 8,
+      "max_nodes": 20,
+      "fault_episodes_per_topology": 8,
+      "normal_episodes_per_topology": 2,
+      "n_windows": 30
+    },
+    {
+      "name": "test_ood_large",
+      "seed_offset": 40000,
+      "n_topologies": 20,
+      "min_nodes": 24,
+      "max_nodes": 32,
+      "fault_episodes_per_topology": 8,
+      "normal_episodes_per_topology": 2,
+      "n_windows": 30
+    }
+  ],
+  "counts": {
+    "train": {
+      "episodes": 1200,
+      "fault_episodes": 960,
+      "topologies": 120,
+      "fault_types": {
+        "latency": 120,
+        "error_burst": 120,
+        "db_connection_failure": 120,
+        "dependency_timeout": 120,
+        "cpu_spike": 120,
+        "memory_pressure": 120,
+        "faulty_deployment": 120,
+        "misconfiguration": 120
+      },
+      "mean_nodes": 13.7
+    },
+    "val": {
+      "episodes": 300,
+      "fault_episodes": 240,
+      "topologies": 30,
+      "fault_types": {
+        "latency": 30,
+        "error_burst": 30,
+        "db_connection_failure": 30,
+        "dependency_timeout": 30,
+        "cpu_spike": 30,
+        "memory_pressure": 30,
+        "faulty_deployment": 30,
+        "misconfiguration": 30
+      },
+      "mean_nodes": 12.8
+    },
+    "test": {
+      "episodes": 400,
+      "fault_episodes": 320,
+      "topologies": 40,
+      "fault_types": {
+        "latency": 40,
+        "error_burst": 40,
+        "db_connection_failure": 40,
+        "dependency_timeout": 40,
+        "cpu_spike": 40,
+        "memory_pressure": 40,
+        "faulty_deployment": 40,
+        "misconfiguration": 40
+      },
+      "mean_nodes": 14.025
+    },
+    "test_ood_large": {
+      "episodes": 200,
+      "fault_episodes": 160,
+      "topologies": 20,
+      "fault_types": {
+        "latency": 20,
+        "error_burst": 20,
+        "db_connection_failure": 20,
+        "dependency_timeout": 20,
+        "cpu_spike": 20,
+        "memory_pressure": 20,
+        "faulty_deployment": 20,
+        "misconfiguration": 20
+      },
+      "mean_nodes": 28.5
+    }
+  }
+}

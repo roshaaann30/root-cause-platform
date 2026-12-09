@@ -1,0 +1,61 @@
+"""Environment-based configuration for every platform component."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="RCP_", env_file=".env", extra="ignore")
+
+    # --- storage -------------------------------------------------------------------------------
+    database_url: str = Field(
+        default="postgresql+psycopg://rcp:rcp@localhost:5432/rcp",
+        description="SQLAlchemy URL. SQLite URLs are supported for tests.",
+    )
+    data_dir: Path = REPO_ROOT / "data"
+
+    # --- live environment ----------------------------------------------------------------------
+    target_repo: Path = REPO_ROOT / "data" / "target_repo"
+    telemetry_dir: Path = REPO_ROOT / "data" / "telemetry"
+    fault_config_path: Path = REPO_ROOT / "data" / "runtime" / "faults.json"
+    service_base_port: int = 8101
+
+    # --- detection / localization ----------------------------------------------------------------
+    window_seconds: int = 5
+    model_dir: Path = REPO_ROOT / "ml" / "experiments" / "artifacts"
+    results_dir: Path = REPO_ROOT / "ml" / "experiments" / "results"
+    localization_model: str = "graphsage"
+
+    # --- LLM -----------------------------------------------------------------------------------
+    llm_provider: Literal["offline", "anthropic", "openai"] = "offline"
+    llm_model: str = "claude-sonnet-5-5"
+    anthropic_api_key: SecretStr | None = None
+    openai_api_key: SecretStr | None = None
+    openai_base_url: str = "https://api.openai.com/v1"
+    agent_max_tool_calls: int = 24
+    agent_max_patch_iterations: int = 3
+
+    # --- sandbox -------------------------------------------------------------------------------
+    sandbox_backend: Literal["auto", "docker", "namespace"] = "auto"
+    sandbox_docker_image: str = "rcp-sandbox:latest"
+    sandbox_timeout_seconds: int = 180
+    sandbox_memory_mb: int = 1536
+    sandbox_cpu_seconds: int = 240
+    sandbox_allow_weak_isolation: bool = False
+
+    # --- API -----------------------------------------------------------------------------------
+    api_cors_origins: list[str] = ["http://localhost:5173", "http://localhost:8080"]
+    log_level: str = "INFO"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

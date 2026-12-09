@@ -1,0 +1,178 @@
+@import "tailwindcss";
+@import "@fontsource/instrument-sans/400.css";
+@import "@fontsource/instrument-sans/500.css";
+@import "@fontsource/instrument-sans/600.css";
+@import "@fontsource/instrument-sans/700.css";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/600.css";
+
+@theme {
+  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --color-paper: #edf0f2;
+  --color-surface: #ffffff;
+  --color-ink: #18222e;
+  --color-ink-2: #4a5866;
+  --color-ink-3: #7b8794;
+  --color-line: #d5dbe1;
+  --color-line-2: #e6eaee;
+  --color-signal: #2f49c8;
+  --color-signal-soft: #e5e9fa;
+  --color-fault: #d6452f;
+  --color-fault-soft: #fbe9e5;
+  --color-ok: #23845a;
+  --color-ok-soft: #e2f2ea;
+  --color-warn: #b7801a;
+  --color-warn-soft: #f8efd9;
+
+  --color-ev-log: #6a4fb3;
+  --color-ev-trace: #1f7a8c;
+  --color-ev-commit: #b7581a;
+  --color-ev-metrics: #2f49c8;
+  --color-ev-file: #5b6670;
+  --color-ev-deploy: #9a6a12;
+  --color-ev-localization: #23845a;
+  --color-ev-anomaly: #d6452f;
+  --color-ev-span: #1f7a8c;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "tnum" 1;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-signal);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Evidence tag: a notched tag with a punched hole, like a physical evidence marker. */
+.evidence-tag {
+  --tag: var(--color-ink-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.12rem 0.55rem 0.12rem 0.95rem;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--tag);
+  background: color-mix(in srgb, var(--tag) 9%, white);
+  border: 1px solid color-mix(in srgb, var(--tag) 35%, white);
+  clip-path: polygon(0.55rem 0, 100% 0, 100% 100%, 0.55rem 100%, 0 50%);
+  position: relative;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.evidence-tag::before {
+  content: "";
+  position: absolute;
+  left: 0.42rem;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  margin-top: -2.5px;
+  border-radius: 50%;
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tag) 45%, white);
+}
+.evidence-tag:hover {
+  background: color-mix(in srgb, var(--tag) 16%, white);
+}
+
+/* Chain-of-custody spine connecting evidence from symptom to verified fix. */
+.chain {
+  position: relative;
+}
+.chain > li {
+  position: relative;
+  padding-left: 1.75rem;
+}
+.chain > li::before {
+  content: "";
+  position: absolute;
+  left: 0.42rem;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--color-line);
+}
+.chain > li:first-child::before {
+  top: 0.8rem;
+}
+.chain > li:last-child::before {
+  bottom: calc(100% - 0.8rem);
+}
+.chain > li::after {
+  content: "";
+  position: absolute;
+  left: 0.1rem;
+  top: 0.45rem;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: var(--color-surface);
+  border: 2px solid var(--dot, var(--color-ink-3));
+}
+
+.font-mono,
+code,
+pre,
+.evidence-tag,
+.diff-line {
+  font-variant-ligatures: none; /* never render "->" or "<=" as glyphs in code */
+}
+
+.diff-line {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: pre;
+  padding: 0 0.75rem;
+  line-height: 1.65;
+}
+
+.scroll-thin::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: var(--color-line);
+  border-radius: 4px;
+}
+
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-signal) 45%, transparent); }
+  100% { box-shadow: 0 0 0 8px transparent; }
+}
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-signal);
+  animation: pulse-ring 1.4s ease-out infinite;
+}

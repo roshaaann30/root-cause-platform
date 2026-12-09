@@ -1,0 +1,68 @@
+{
+  "top1_by_variant": {
+    "plain": {
+      "graph_deepest_anomalous": {
+        "top1": 0.9683794466403162,
+        "n": 253
+      },
+      "graph_pagerank": {
+        "top1": 0.9644268774703557,
+        "n": 253
+      },
+      "graphsage": {
+        "top1": 0.9762845849802372,
+        "n": 253
+      },
+      "mlp": {
+        "top1": 0.9723320158102767,
+        "n": 253
+      }
+    },
+    "co_located": {
+      "graph_deepest_anomalous": {
+        "top1": 0.6285714285714286,
+        "n": 35
+      },
+      "graph_pagerank": {
+        "top1": 0.45714285714285713,
+        "n": 35
+      },
+      "graphsage": {
+        "top1": 0.8857142857142857,
+        "n": 35
+      },
+      "mlp": {
+        "top1": 0.9142857142857143,
+        "n": 35
+      }
+    },
+    "amplify": {
+      "graph_deepest_anomalous": {
+        "top1": 0.125,
+        "n": 32
+      },
+      "graph_pagerank": {
+        "top1": 0.15625,
+        "n": 32
+      },
+      "graphsage": {
+        "top1": 1.0,
+        "n": 32
+      },
+      "mlp": {
+        "top1": 0.96875,
+        "n": 32
+      }
+    }
+  },
+  "root_not_most_anomalous_rate_by_fault_type": {
+    "cpu_spike": 0.05,
+    "db_connection_failure": 0.05,
+    "dependency_timeout": 0.125,
+    "error_burst": 0.075,
+    "faulty_deployment": 0.075,
+    "latency": 0.125,
+    "memory_pressure": 0.15,
+    "misconfiguration": 0.125
+  }
+}

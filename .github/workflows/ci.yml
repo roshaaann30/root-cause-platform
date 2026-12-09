@@ -1,0 +1,39 @@
+name: ci
+on: [push, pull_request]
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: rcp, POSTGRES_PASSWORD: rcp, POSTGRES_DB: rcp }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -e ".[ml,dev]"
+      - run: ruff check .
+      - run: mypy rcp services ml
+      - name: migrations apply cleanly and match the models
+        env: { RCP_DATABASE_URL: "postgresql+psycopg://rcp:rcp@localhost:5432/rcp" }
+        run: alembic upgrade head && alembic check
+      - name: shopapp tests
+        run: cd microservices && python -m pytest tests -q
+      - name: platform unit + integration tests (namespace sandbox needs root)
+        run: sudo -E env "PATH=$PATH" python -m pytest tests -q
+      - name: ML smoke experiment
+        run: python -m ml.experiments.run_experiments --quick
+      - name: live end-to-end scenario
+        run: sudo -E env "PATH=$PATH" python -m pytest -m e2e tests/e2e -q
+
+  dashboard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: dashboard/package-lock.json }
+      - run: cd dashboard && npm ci && npm run build

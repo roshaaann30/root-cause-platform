@@ -1,0 +1,14 @@
+# Receives OTLP spans from the shop services and writes them as JSON lines the ingestion
+# pipeline can read (alongside the services' own JSONL exporters).
+receivers:
+  otlp:
+    protocols: { http: { endpoint: 0.0.0.0:4318 }, grpc: { endpoint: 0.0.0.0:4317 } }
+processors:
+  batch: {}
+exporters:
+  file: { path: /telemetry/collector.otlp.jsonl }
+  debug: { verbosity: basic }
+service:
+  pipelines:
+    traces: { receivers: [otlp], processors: [batch], exporters: [file, debug] }
+  telemetry: { metrics: { address: 0.0.0.0:8888 } }

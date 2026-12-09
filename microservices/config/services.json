@@ -1,0 +1,12 @@
+{
+  "services": {
+    "gateway":   {"port": 8101, "kind": "gateway", "timeout_s": 3.0},
+    "catalog":   {"port": 8102, "kind": "service", "timeout_s": 1.5},
+    "orders":    {"port": 8103, "kind": "service", "timeout_s": 1.5, "payments_timeout_s": 1.5},
+    "inventory": {"port": 8104, "kind": "service", "db_pool_size": 8, "db_acquire_timeout_s": 0.4, "db_query_ms": 12},
+    "payments":  {"port": 8105, "kind": "service", "fee_bps": 290, "fraud_limit_cents": 500000}
+  },
+  "databases": {
+    "inventory-db": {"owner": "inventory", "engine": "sqlite"}
+  }
+}

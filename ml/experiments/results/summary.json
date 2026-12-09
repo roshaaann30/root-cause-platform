@@ -1,0 +1,2005 @@
+{
+  "generated_at": "2026-12-09T11:08:21Z",
+  "runtime_seconds": 691.6,
+  "quick": false,
+  "dataset": {
+    "config_hash": "97252e072af8",
+    "splits": [
+      {
+        "name": "train",
+        "seed_offset": 10000,
+        "n_topologies": 120,
+        "min_nodes": 8,
+        "max_nodes": 20,
+        "fault_episodes_per_topology": 8,
+        "normal_episodes_per_topology": 2,
+        "n_windows": 30
+      },
+      {
+        "name": "val",
+        "seed_offset": 20000,
+        "n_topologies": 30,
+        "min_nodes": 8,
+        "max_nodes": 20,
+        "fault_episodes_per_topology": 8,
+        "normal_episodes_per_topology": 2,
+        "n_windows": 30
+      },
+      {
+        "name": "test",
+        "seed_offset": 30000,
+        "n_topologies": 40,
+        "min_nodes": 8,
+        "max_nodes": 20,
+        "fault_episodes_per_topology": 8,
+        "normal_episodes_per_topology": 2,
+        "n_windows": 30
+      },
+      {
+        "name": "test_ood_large",
+        "seed_offset": 40000,
+        "n_topologies": 20,
+        "min_nodes": 24,
+        "max_nodes": 32,
+        "fault_episodes_per_topology": 8,
+        "normal_episodes_per_topology": 2,
+        "n_windows": 30
+      }
+    ],
+    "episodes": {
+      "train": 1200,
+      "val": 300,
+      "test": 400,
+      "test_ood_large": 200
+    },
+    "fault_episodes": {
+      "train": 960,
+      "val": 240,
+      "test": 320,
+      "test_ood_large": 160
+    },
+    "mean_nodes": {
+      "train": 13.7,
+      "val": 12.8,
+      "test": 14.025,
+      "test_ood_large": 28.5
+    }
+  },
+  "features": [
+    "z_err_rate",
+    "z_lat_mean",
+    "z_lat_p50",
+    "z_lat_p95",
+    "z_lat_p99",
+    "z_req",
+    "z_cpu",
+    "z_mem",
+    "d_err_rate",
+    "lr_lat_p95",
+    "lr_lat_p50",
+    "lr_req",
+    "mem_slope",
+    "err_rate_now",
+    "deploy_recent",
+    "kind_gateway",
+    "kind_service",
+    "kind_database",
+    "log_in_degree",
+    "log_out_degree"
+  ],
+  "detection": {
+    "zscore": {
+      "threshold": 5.5,
+      "min_consecutive": 2,
+      "val_event_f1": 0.9160431338028169,
+      "test": {
+        "event": {
+          "precision": 0.8524096385542169,
+          "recall": 0.88125,
+          "f1": 0.8665899318073231,
+          "true_incidents": 283,
+          "false_incidents": 49,
+          "mean_delay_windows": 1.024822695035461,
+          "recall_by_fault_type": {
+            "cpu_spike": 0.875,
+            "db_connection_failure": 1.0,
+            "dependency_timeout": 1.0,
+            "error_burst": 1.0,
+            "faulty_deployment": 0.975,
+            "latency": 1.0,
+            "memory_pressure": 0.3,
+            "misconfiguration": 0.9
+          }
+        },
+        "window": {
+          "precision": 0.9576043068640646,
+          "recall": 0.38847938847938845,
+          "f1": 0.5527286851815886,
+          "tp": 1423,
+          "fp": 63,
+          "fn": 2240,
+          "tn": 6674
+        }
+      },
+      "test_ood_large": {
+        "event": {
+          "precision": 0.8439306358381503,
+          "recall": 0.90625,
+          "f1": 0.873980802972443,
+          "true_incidents": 146,
+          "false_incidents": 27,
+          "mean_delay_windows": 1.0551724137931036,
+          "recall_by_fault_type": {
+            "cpu_spike": 0.9,
+            "db_connection_failure": 1.0,
+            "dependency_timeout": 1.0,
+            "error_burst": 1.0,
+            "faulty_deployment": 0.95,
+            "latency": 1.0,
+            "memory_pressure": 0.4,
+            "misconfiguration": 1.0
+          }
+        },
+        "window": {
+          "precision": 0.9576923076923077,
+          "recall": 0.41111722619702806,
+          "f1": 0.5752791682710819,
+          "tp": 747,
+          "fp": 33,
+          "fn": 1070,
+          "tn": 3350
+        }
+      }
+    },
+    "latency": {
+      "threshold": 0.15,
+      "min_consecutive": 2,
+      "val_event_f1": 0.8712386055477505,
+      "test": {
+        "event": {
+          "precision": 0.8821548821548821,
+          "recall": 0.796875,
+          "f1": 0.8373492088359705,
+          "true_incidents": 262,
+          "false_incidents": 35,
+          "mean_delay_windows": 1.1725490196078432,
+          "recall_by_fault_type": {
+            "cpu_spike": 0.95,
+            "db_connection_failure": 1.0,
+            "dependency_timeout": 1.0,
+            "error_burst": 0.65,
+            "faulty_deployment": 0.725,
+            "latency": 1.0,
+            "memory_pressure": 0.375,
+            "misconfiguration": 0.675
+          }
+        },
+        "window": {
+          "precision": 0.972877358490566,
+          "recall": 0.45045045045045046,
+          "f1": 0.6157865273371899,
+          "tp": 1650,
+          "fp": 46,
+          "fn": 2013,
+          "tn": 6691
+        }
+      },
+      "test_ood_large": {
+        "event": {
+          "precision": 0.8193548387096774,
+          "recall": 0.775,
+          "f1": 0.796560445118867,
+          "true_incidents": 127,
+          "false_incidents": 28,
+          "mean_delay_windows": 1.1935483870967742,
+          "recall_by_fault_type": {
+            "cpu_spike": 0.85,
+            "db_connection_failure": 1.0,
+            "dependency_timeout": 1.0,
+            "error_burst": 0.6,
+            "faulty_deployment": 0.45,
+            "latency": 1.0,
+            "memory_pressure": 0.45,
+            "misconfiguration": 0.85
+          }
+        },
+        "window": {
+          "precision": 0.9567757009345794,
+          "recall": 0.4507429829389103,
+          "f1": 0.6127946127946128,
+          "tp": 819,
+          "fp": 37,
+          "fn": 998,
+          "tn": 3346
+        }
+      }
+    },
+    "error_rate": {
+      "threshold": 15.0,
+      "min_consecutive": 1,
+      "val_event_f1": 0.7113629563135847,
+      "test": {
+        "event": {
+          "precision": 0.9587628865979382,
+          "recall": 0.540625,
+          "f1": 0.691390386970628,
+          "true_incidents": 186,
+          "false_incidents": 8,
+          "mean_delay_windows": 0.04046242774566474,
+          "recall_by_fault_type": {
+            "cpu_spike": 0.0,
+            "db_connection_failure": 1.0,
+            "dependency_timeout": 0.825,
+            "error_burst": 1.0,
+            "faulty_deployment": 0.775,
+            "latency": 0.0,
+            "memory_pressure": 0.0,
+            "misconfiguration": 0.725
+          }
+        },
+        "window": {
+          "precision": 0.9913606911447084,
+          "recall": 0.25061425061425063,
+          "f1": 0.40008716495968627,
+          "tp": 918,
+          "fp": 8,
+          "fn": 2745,
+          "tn": 6729
+        }
+      },
+      "test_ood_large": {
+        "event": {
+          "precision": 0.9541284403669725,
+          "recall": 0.5875,
+          "f1": 0.7272186267946144,
+          "true_incidents": 104,
+          "false_incidents": 5,
+          "mean_delay_windows": 0.23404255319148937,
+          "recall_by_fault_type": {
+            "cpu_spike": 0.0,
+            "db_connection_failure": 1.0,
+            "dependency_timeout": 0.95,
+            "error_burst": 1.0,
+            "faulty_deployment": 0.85,
+            "latency": 0.1,
+            "memory_pressure": 0.15,
+            "misconfiguration": 0.65
+          }
+        },
+        "window": {
+          "precision": 0.9887640449438202,
+          "recall": 0.24215740231150248,
+          "f1": 0.3890362511052166,
+          "tp": 440,
+          "fp": 5,
+          "fn": 1377,
+          "tn": 3378
+        }
+      }
+    },
+    "isolation_forest": {
+      "threshold": 0.5800000000000001,
+      "min_consecutive": 2,
+      "val_event_f1": 0.8863085245290058,
+      "test": {
+        "event": {
+          "precision": 0.8482142857142857,
+          "recall": 0.871875,
+          "f1": 0.8598819101998442,
+          "true_incidents": 285,
+          "false_incidents": 51,
+          "mean_delay_windows": 1.2222222222222223,
+          "recall_by_fault_type": {
+            "cpu_spike": 0.975,
+            "db_connection_failure": 1.0,
+            "dependency_timeout": 1.0,
+            "error_burst": 0.675,
+            "faulty_deployment": 0.825,
+            "latency": 1.0,
+            "memory_pressure": 0.775,
+            "misconfiguration": 0.725
+          }
+        },
+        "window": {
+          "precision": 0.9554224883566201,
+          "recall": 0.392028392028392,
+          "f1": 0.5559427022841656,
+          "tp": 1436,
+          "fp": 67,
+          "fn": 2227,
+          "tn": 6670
+        }
+      },
+      "test_ood_large": {
+        "event": {
+          "precision": 0.7931034482758621,
+          "recall": 0.85625,
+          "f1": 0.823467921076702,
+          "true_incidents": 138,
+          "false_incidents": 36,
+          "mean_delay_windows": 1.1824817518248176,
+          "recall_by_fault_type": {
+            "cpu_spike": 0.95,
+            "db_connection_failure": 1.0,
+            "dependency_timeout": 1.0,
+            "error_burst": 0.55,
+            "faulty_deployment": 0.75,
+            "latency": 1.0,
+            "memory_pressure": 0.75,
+            "misconfiguration": 0.85
+          }
+        },
+        "window": {
+          "precision": 0.944,
+          "recall": 0.3896532746285085,
+          "f1": 0.5516166731593299,
+          "tp": 708,
+          "fp": 42,
+          "fn": 1109,
+          "tn": 3341
+        }
+      }
+    }
+  },
+  "best_detector": "zscore",
+  "localization": {
+    "methods": {
+      "random": {
+        "kind": "baseline",
+        "test": {
+          "n": 320,
+          "top1": 0.071875,
+          "top3": 0.196875,
+          "top5": 0.35,
+          "mrr": 0.22747309029925616,
+          "mean_rank": 7.95,
+          "random_top3_expected": 0.2324382995745225
+        },
+        "test_ood_large": {
+          "n": 160,
+          "top1": 0.0625,
+          "top3": 0.11875,
+          "top5": 0.2,
+          "mrr": 0.166004903927801,
+          "mean_rank": 13.29375,
+          "random_top3_expected": 0.1061500341751315
+        }
+      },
+      "max_error_rate": {
+        "kind": "baseline",
+        "test": {
+          "n": 320,
+          "top1": 0.421875,
+          "top3": 0.55,
+          "top5": 0.6375,
+          "mrr": 0.5346778627853269,
+          "mean_rank": 4.896875,
+          "random_top3_expected": 0.2324382995745225
+        },
+        "test_ood_large": {
+          "n": 160,
+          "top1": 0.4125,
+          "top3": 0.48125,
+          "top5": 0.53125,
+          "mrr": 0.480815428837752,
+          "mean_rank": 9.7,
+          "random_top3_expected": 0.1061500341751315
+        }
+      },
+      "max_latency": {
+        "kind": "baseline",
+        "test": {
+          "n": 320,
+          "top1": 0.571875,
+          "top3": 0.746875,
+          "top5": 0.8125,
+          "mrr": 0.6845067315241947,
+          "mean_rank": 3.203125,
+          "random_top3_expected": 0.2324382995745225
+        },
+        "test_ood_large": {
+          "n": 160,
+          "top1": 0.63125,
+          "top3": 0.75,
+          "top5": 0.80625,
+          "mrr": 0.7185478632242371,
+          "mean_rank": 3.64375,
+          "random_top3_expected": 0.1061500341751315
+        }
+      },
+      "zscore_sum": {
+        "kind": "baseline",
+        "test": {
+          "n": 320,
+          "top1": 0.646875,
+          "top3": 0.8875,
+          "top5": 0.94375,
+          "mrr": 0.7767011981074481,
+          "mean_rank": 1.884375,
+          "random_top3_expected": 0.2324382995745225
+        },
+        "test_ood_large": {
+          "n": 160,
+          "top1": 0.675,
+          "top3": 0.91875,
+          "top5": 0.9625,
+          "mrr": 0.8009680886243388,
+          "mean_rank": 1.86875,
+          "random_top3_expected": 0.1061500341751315
+        }
+      },
+      "graph_deepest_anomalous": {
+        "kind": "baseline",
+        "test": {
+          "n": 320,
+          "top1": 0.846875,
+          "top3": 0.940625,
+          "top5": 0.9625,
+          "mrr": 0.9014692252192251,
+          "mean_rank": 1.51875,
+          "random_top3_expected": 0.2324382995745225
+        },
+        "test_ood_large": {
+          "n": 160,
+          "top1": 0.8875,
+          "top3": 0.975,
+          "top5": 0.98125,
+          "mrr": 0.9297231934731934,
+          "mean_rank": 1.45625,
+          "random_top3_expected": 0.1061500341751315
+        }
+      },
+      "graph_pagerank": {
+        "kind": "baseline",
+        "test": {
+          "n": 320,
+          "top1": 0.828125,
+          "top3": 0.95,
+          "top5": 0.9625,
+          "mrr": 0.8923137973137975,
+          "mean_rank": 1.471875,
+          "random_top3_expected": 0.2324382995745225
+        },
+        "test_ood_large": {
+          "n": 160,
+          "top1": 0.89375,
+          "top3": 0.975,
+          "top5": 0.98125,
+          "mrr": 0.9359263392857141,
+          "mean_rank": 1.45625,
+          "random_top3_expected": 0.1061500341751315
+        }
+      },
+      "isolation_forest": {
+        "kind": "baseline",
+        "test": {
+          "n": 320,
+          "top1": 0.403125,
+          "top3": 0.75625,
+          "top5": 0.9,
+          "mrr": 0.6077470012626263,
+          "mean_rank": 2.603125,
+          "random_top3_expected": 0.2324382995745225
+        },
+        "test_ood_large": {
+          "n": 160,
+          "top1": 0.40625,
+          "top3": 0.80625,
+          "top5": 0.88125,
+          "mrr": 0.6138236980033855,
+          "mean_rank": 2.9,
+          "random_top3_expected": 0.1061500341751315
+        }
+      },
+      "graphsage": {
+        "kind": "learned",
+        "seeds": [
+          0,
+          1,
+          2
+        ],
+        "test": {
+          "top1": {
+            "mean": 0.9729166666666668,
+            "std": 0.007216878364870297
+          },
+          "top3": {
+            "mean": 0.9854166666666666,
+            "std": 0.00477351634891234
+          },
+          "top5": {
+            "mean": 0.9927083333333334,
+            "std": 0.0047735163489122925
+          },
+          "mrr": {
+            "mean": 0.9809727483164984,
+            "std": 0.0035623872464138648
+          },
+          "mean_rank": {
+            "mean": 1.1031250000000001,
+            "std": 0.011267347735825004
+          }
+        },
+        "test_ood_large": {
+          "top1": {
+            "mean": 0.9833333333333334,
+            "std": 0.0036084391824352125
+          },
+          "top3": {
+            "mean": 0.9895833333333334,
+            "std": 0.0036084391824351483
+          },
+          "top5": {
+            "mean": 0.9895833333333334,
+            "std": 0.0036084391824351483
+          },
+          "mrr": {
+            "mean": 0.9869335534087375,
+            "std": 0.001474413037996848
+          },
+          "mean_rank": {
+            "mean": 1.1375,
+            "std": 0.018750000000000044
+          }
+        }
+      },
+      "gat": {
+        "kind": "learned",
+        "seeds": [
+          0,
+          1,
+          2
+        ],
+        "test": {
+          "top1": {
+            "mean": 0.9656250000000001,
+            "std": 0.008267972847076838
+          },
+          "top3": {
+            "mean": 0.9812499999999998,
+            "std": 0.006250000000000033
+          },
+          "top5": {
+            "mean": 0.9906250000000001,
+            "std": 0.003124999999999989
+          },
+          "mrr": {
+            "mean": 0.976609623015873,
+            "std": 0.005027210931923428
+          },
+          "mean_rank": {
+            "mean": 1.1124999999999998,
+            "std": 0.006249999999999978
+          }
+        },
+        "test_ood_large": {
+          "top1": {
+            "mean": 0.9833333333333334,
+            "std": 0.0036084391824352125
+          },
+          "top3": {
+            "mean": 0.9916666666666667,
+            "std": 0.0036084391824351483
+          },
+          "top5": {
+            "mean": 0.99375,
+            "std": 0.0
+          },
+          "mrr": {
+            "mean": 0.988487625313283,
+            "std": 0.002245188841155364
+          },
+          "mean_rank": {
+            "mean": 1.0979166666666667,
+            "std": 0.019094065395649267
+          }
+        }
+      },
+      "mlp": {
+        "kind": "learned",
+        "seeds": [
+          0,
+          1,
+          2
+        ],
+        "test": {
+          "top1": {
+            "mean": 0.9708333333333332,
+            "std": 0.004773516348912352
+          },
+          "top3": {
+            "mean": 0.9875000000000002,
+            "std": 0.006250000000000033
+          },
+          "top5": {
+            "mean": 0.9947916666666666,
+            "std": 0.001804219591217542
+          },
+          "mrr": {
+            "mean": 0.9807986111111111,
+            "std": 0.0038056787129046926
+          },
+          "mean_rank": {
+            "mean": 1.0875000000000001,
+            "std": 0.02981060004427964
+          }
+        },
+        "test_ood_large": {
+          "top1": {
+            "mean": 0.9812499999999998,
+            "std": 0.006250000000000033
+          },
+          "top3": {
+            "mean": 0.9916666666666667,
+            "std": 0.0036084391824351483
+          },
+          "top5": {
+            "mean": 0.9958333333333332,
+            "std": 0.0036084391824351483
+          },
+          "mrr": {
+            "mean": 0.9875545634920635,
+            "std": 0.002573257612110444
+          },
+          "mean_rank": {
+            "mean": 1.0583333333333333,
+            "std": 0.02009093908540202
+          }
+        }
+      }
+    },
+    "breakdowns": {
+      "random": {
+        "fault_type": {
+          "cpu_spike": {
+            "n": 40,
+            "top1": 0.125,
+            "top3": 0.2,
+            "top5": 0.325,
+            "mrr": 0.25392177879310235,
+            "mean_rank": 8.575
+          },
+          "db_connection_failure": {
+            "n": 40,
+            "top1": 0.075,
+            "top3": 0.15,
+            "top5": 0.225,
+            "mrr": 0.20973552945592422,
+            "mean_rank": 8.375
+          },
+          "dependency_timeout": {
+            "n": 40,
+            "top1": 0.0,
+            "top3": 0.15,
+            "top5": 0.275,
+            "mrr": 0.1670547365216483,
+            "mean_rank": 8.775
+          },
+          "error_burst": {
+            "n": 40,
+            "top1": 0.05,
+            "top3": 0.275,
+            "top5": 0.4,
+            "mrr": 0.233102904040404,
+            "mean_rank": 7.225
+          },
+          "faulty_deployment": {
+            "n": 40,
+            "top1": 0.05,
+            "top3": 0.225,
+            "top5": 0.475,
+            "mrr": 0.2367960164835165,
+            "mean_rank": 6.95
+          },
+          "latency": {
+            "n": 40,
+            "top1": 0.125,
+            "top3": 0.2,
+            "top5": 0.375,
+            "mrr": 0.26030140911719857,
+            "mean_rank": 7.975
+          },
+          "memory_pressure": {
+            "n": 40,
+            "top1": 0.075,
+            "top3": 0.15,
+            "top5": 0.3,
+            "mrr": 0.2253539709344663,
+            "mean_rank": 7.75
+          },
+          "misconfiguration": {
+            "n": 40,
+            "top1": 0.075,
+            "top3": 0.225,
+            "top5": 0.425,
+            "mrr": 0.2335183770477888,
+            "mean_rank": 7.975
+          }
+        },
+        "intensity": {
+          "medium": {
+            "n": 178,
+            "top1": 0.07865168539325842,
+            "top3": 0.21348314606741572,
+            "top5": 0.3539325842696629,
+            "mrr": 0.2355407544772957,
+            "mean_rank": 7.853932584269663
+          },
+          "strong(>0.7)": {
+            "n": 77,
+            "top1": 0.05194805194805195,
+            "top3": 0.15584415584415584,
+            "top5": 0.33766233766233766,
+            "mrr": 0.20291108998891158,
+            "mean_rank": 8.428571428571429
+          },
+          "weak(<0.35)": {
+            "n": 65,
+            "top1": 0.07692307692307693,
+            "top3": 0.2,
+            "top5": 0.35384615384615387,
+            "mrr": 0.2344766256870329,
+            "mean_rank": 7.6461538461538465
+          }
+        },
+        "root_kind": {
+          "database": {
+            "n": 69,
+            "top1": 0.043478260869565216,
+            "top3": 0.11594202898550725,
+            "top5": 0.2608695652173913,
+            "mrr": 0.1873180891487527,
+            "mean_rank": 8.159420289855072
+          },
+          "gateway": {
+            "n": 27,
+            "top1": 0.07407407407407407,
+            "top3": 0.2962962962962963,
+            "top5": 0.48148148148148145,
+            "mrr": 0.2622306342894578,
+            "mean_rank": 6.518518518518518
+          },
+          "service": {
+            "n": 224,
+            "top1": 0.08035714285714286,
+            "top3": 0.20982142857142858,
+            "top5": 0.36160714285714285,
+            "mrr": 0.235652739369119,
+            "mean_rank": 8.058035714285714
+          }
+        }
+      },
+      "max_error_rate": {
+        "fault_type": {
+          "cpu_spike": {
+            "n": 40,
+            "top1": 0.1,
+            "top3": 0.35,
+            "top5": 0.375,
+            "mrr": 0.2729972111222111,
+            "mean_rank": 7.175
+          },
+          "db_connection_failure": {
+            "n": 40,
+            "top1": 0.9,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 0.95,
+            "mean_rank": 1.1
+          },
+          "dependency_timeout": {
+            "n": 40,
+            "top1": 0.0,
+            "top3": 0.075,
+            "top5": 0.3,
+            "mrr": 0.16575219661229723,
+            "mean_rank": 8.475
+          },
+          "error_burst": {
+            "n": 40,
+            "top1": 0.925,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 0.9583333333333334,
+            "mean_rank": 1.1
+          },
+          "faulty_deployment": {
+            "n": 40,
+            "top1": 0.65,
+            "top3": 0.725,
+            "top5": 0.775,
+            "mrr": 0.7244452524599583,
+            "mean_rank": 3.35
+          },
+          "latency": {
+            "n": 40,
+            "top1": 0.075,
+            "top3": 0.225,
+            "top5": 0.4,
+            "mrr": 0.23484022663782725,
+            "mean_rank": 7.325
+          },
+          "memory_pressure": {
+            "n": 40,
+            "top1": 0.125,
+            "top3": 0.3,
+            "top5": 0.425,
+            "mrr": 0.27641367619308793,
+            "mean_rank": 7.475
+          },
+          "misconfiguration": {
+            "n": 40,
+            "top1": 0.6,
+            "top3": 0.725,
+            "top5": 0.825,
+            "mrr": 0.6946410059239005,
+            "mean_rank": 3.175
+          }
+        },
+        "intensity": {
+          "medium": {
+            "n": 178,
+            "top1": 0.4157303370786517,
+            "top3": 0.5393258426966292,
+            "top5": 0.6292134831460674,
+            "mrr": 0.527472136228702,
+            "mean_rank": 4.99438202247191
+          },
+          "strong(>0.7)": {
+            "n": 77,
+            "top1": 0.44155844155844154,
+            "top3": 0.5584415584415584,
+            "top5": 0.6623376623376623,
+            "mrr": 0.5521638942435252,
+            "mean_rank": 4.87012987012987
+          },
+          "weak(<0.35)": {
+            "n": 65,
+            "top1": 0.4153846153846154,
+            "top3": 0.5692307692307692,
+            "top5": 0.6307692307692307,
+            "mrr": 0.5336962459360649,
+            "mean_rank": 4.661538461538462
+          }
+        },
+        "root_kind": {
+          "database": {
+            "n": 69,
+            "top1": 0.6231884057971014,
+            "top3": 0.7101449275362319,
+            "top5": 0.7536231884057971,
+            "mrr": 0.7035547442516752,
+            "mean_rank": 3.318840579710145
+          },
+          "gateway": {
+            "n": 27,
+            "top1": 0.5925925925925926,
+            "top3": 0.6666666666666666,
+            "top5": 0.7407407407407407,
+            "mrr": 0.6611772486772487,
+            "mean_rank": 3.925925925925926
+          },
+          "service": {
+            "n": 224,
+            "top1": 0.3392857142857143,
+            "top3": 0.48660714285714285,
+            "top5": 0.5892857142857143,
+            "mrr": 0.46741005814130954,
+            "mean_rank": 5.5
+          }
+        }
+      },
+      "max_latency": {
+        "fault_type": {
+          "cpu_spike": {
+            "n": 40,
+            "top1": 0.875,
+            "top3": 0.975,
+            "top5": 1.0,
+            "mrr": 0.9270833333333334,
+            "mean_rank": 1.2
+          },
+          "db_connection_failure": {
+            "n": 40,
+            "top1": 0.725,
+            "top3": 0.925,
+            "top5": 0.975,
+            "mrr": 0.8302380952380952,
+            "mean_rank": 1.6
+          },
+          "dependency_timeout": {
+            "n": 40,
+            "top1": 1.0,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 1.0,
+            "mean_rank": 1.0
+          },
+          "error_burst": {
+            "n": 40,
+            "top1": 0.0,
+            "top3": 0.325,
+            "top5": 0.375,
+            "mrr": 0.21506385975135975,
+            "mean_rank": 7.625
+          },
+          "faulty_deployment": {
+            "n": 40,
+            "top1": 0.45,
+            "top3": 0.825,
+            "top5": 0.95,
+            "mrr": 0.6429274891774892,
+            "mean_rank": 2.375
+          },
+          "latency": {
+            "n": 40,
+            "top1": 0.875,
+            "top3": 0.9,
+            "top5": 0.925,
+            "mrr": 0.9052083333333332,
+            "mean_rank": 1.525
+          },
+          "memory_pressure": {
+            "n": 40,
+            "top1": 0.1,
+            "top3": 0.4,
+            "top5": 0.6,
+            "mrr": 0.32874469280719276,
+            "mean_rank": 5.725
+          },
+          "misconfiguration": {
+            "n": 40,
+            "top1": 0.55,
+            "top3": 0.625,
+            "top5": 0.675,
+            "mrr": 0.6267880485527544,
+            "mean_rank": 4.575
+          }
+        },
+        "intensity": {
+          "medium": {
+            "n": 178,
+            "top1": 0.5786516853932584,
+            "top3": 0.7584269662921348,
+            "top5": 0.8314606741573034,
+            "mrr": 0.6956262916234827,
+            "mean_rank": 2.955056179775281
+          },
+          "strong(>0.7)": {
+            "n": 77,
+            "top1": 0.5844155844155844,
+            "top3": 0.7532467532467533,
+            "top5": 0.8181818181818182,
+            "mrr": 0.6912668373134379,
+            "mean_rank": 3.116883116883117
+          },
+          "weak(<0.35)": {
+            "n": 65,
+            "top1": 0.5384615384615384,
+            "top3": 0.7076923076923077,
+            "top5": 0.7538461538461538,
+            "mrr": 0.6460481185481187,
+            "mean_rank": 3.9846153846153847
+          }
+        },
+        "root_kind": {
+          "database": {
+            "n": 69,
+            "top1": 0.7101449275362319,
+            "top3": 0.8260869565217391,
+            "top5": 0.8840579710144928,
+            "mrr": 0.790349666436623,
+            "mean_rank": 2.260869565217391
+          },
+          "gateway": {
+            "n": 27,
+            "top1": 0.3333333333333333,
+            "top3": 0.6296296296296297,
+            "top5": 0.7037037037037037,
+            "mrr": 0.508702100368767,
+            "mean_rank": 4.037037037037037
+          },
+          "service": {
+            "n": 224,
+            "top1": 0.5580357142857143,
+            "top3": 0.7366071428571429,
+            "top5": 0.8035714285714286,
+            "mrr": 0.6730940642574046,
+            "mean_rank": 3.392857142857143
+          }
+        }
+      },
+      "zscore_sum": {
+        "fault_type": {
+          "cpu_spike": {
+            "n": 40,
+            "top1": 0.95,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 0.9708333333333332,
+            "mean_rank": 1.075
+          },
+          "db_connection_failure": {
+            "n": 40,
+            "top1": 0.9,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 0.95,
+            "mean_rank": 1.1
+          },
+          "dependency_timeout": {
+            "n": 40,
+            "top1": 0.225,
+            "top3": 0.65,
+            "top5": 0.775,
+            "mrr": 0.481140873015873,
+            "mean_rank": 3.45
+          },
+          "error_burst": {
+            "n": 40,
+            "top1": 0.35,
+            "top3": 0.725,
+            "top5": 0.9,
+            "mrr": 0.5638095238095238,
+            "mean_rank": 2.7
+          },
+          "faulty_deployment": {
+            "n": 40,
+            "top1": 0.8,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 0.8958333333333333,
+            "mean_rank": 1.225
+          },
+          "latency": {
+            "n": 40,
+            "top1": 0.8,
+            "top3": 0.95,
+            "top5": 1.0,
+            "mrr": 0.8820833333333333,
+            "mean_rank": 1.35
+          },
+          "memory_pressure": {
+            "n": 40,
+            "top1": 0.525,
+            "top3": 0.8,
+            "top5": 0.875,
+            "mrr": 0.6803258547008547,
+            "mean_rank": 2.65
+          },
+          "misconfiguration": {
+            "n": 40,
+            "top1": 0.625,
+            "top3": 0.975,
+            "top5": 1.0,
+            "mrr": 0.7895833333333333,
+            "mean_rank": 1.525
+          }
+        },
+        "intensity": {
+          "medium": {
+            "n": 178,
+            "top1": 0.6292134831460674,
+            "top3": 0.898876404494382,
+            "top5": 0.9550561797752809,
+            "mrr": 0.7710447791908466,
+            "mean_rank": 1.8820224719101124
+          },
+          "strong(>0.7)": {
+            "n": 77,
+            "top1": 0.6103896103896104,
+            "top3": 0.8441558441558441,
+            "top5": 0.922077922077922,
+            "mrr": 0.747979797979798,
+            "mean_rank": 2.0259740259740258
+          },
+          "weak(<0.35)": {
+            "n": 65,
+            "top1": 0.7384615384615385,
+            "top3": 0.9076923076923077,
+            "top5": 0.9384615384615385,
+            "mrr": 0.8262148962148963,
+            "mean_rank": 1.7230769230769232
+          }
+        },
+        "root_kind": {
+          "database": {
+            "n": 69,
+            "top1": 0.5942028985507246,
+            "top3": 0.7101449275362319,
+            "top5": 0.8405797101449275,
+            "mrr": 0.6991085806303197,
+            "mean_rank": 2.63768115942029
+          },
+          "gateway": {
+            "n": 27,
+            "top1": 0.7777777777777778,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 0.8703703703703702,
+            "mean_rank": 1.3333333333333333
+          },
+          "service": {
+            "n": 224,
+            "top1": 0.6473214285714286,
+            "top3": 0.9285714285714286,
+            "top5": 0.96875,
+            "mrr": 0.7893120148700506,
+            "mean_rank": 1.71875
+          }
+        }
+      },
+      "graph_deepest_anomalous": {
+        "fault_type": {
+          "cpu_spike": {
+            "n": 40,
+            "top1": 0.825,
+            "top3": 0.975,
+            "top5": 0.975,
+            "mrr": 0.9027777777777779,
+            "mean_rank": 1.35
+          },
+          "db_connection_failure": {
+            "n": 40,
+            "top1": 1.0,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 1.0,
+            "mean_rank": 1.0
+          },
+          "dependency_timeout": {
+            "n": 40,
+            "top1": 1.0,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 1.0,
+            "mean_rank": 1.0
+          },
+          "error_burst": {
+            "n": 40,
+            "top1": 0.975,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 0.9875,
+            "mean_rank": 1.025
+          },
+          "faulty_deployment": {
+            "n": 40,
+            "top1": 0.675,
+            "top3": 0.9,
+            "top5": 0.95,
+            "mrr": 0.8041666666666668,
+            "mean_rank": 1.65
+          },
+          "latency": {
+            "n": 40,
+            "top1": 1.0,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 1.0,
+            "mean_rank": 1.0
+          },
+          "memory_pressure": {
+            "n": 40,
+            "top1": 0.675,
+            "top3": 0.8,
+            "top5": 0.85,
+            "mrr": 0.7582518176268176,
+            "mean_rank": 3.075
+          },
+          "misconfiguration": {
+            "n": 40,
+            "top1": 0.625,
+            "top3": 0.85,
+            "top5": 0.925,
+            "mrr": 0.7590575396825396,
+            "mean_rank": 2.05
+          }
+        },
+        "intensity": {
+          "medium": {
+            "n": 178,
+            "top1": 0.8426966292134831,
+            "top3": 0.9325842696629213,
+            "top5": 0.949438202247191,
+            "mrr": 0.8962160966374448,
+            "mean_rank": 1.6292134831460674
+          },
+          "strong(>0.7)": {
+            "n": 77,
+            "top1": 0.8051948051948052,
+            "top3": 0.961038961038961,
+            "top5": 0.987012987012987,
+            "mrr": 0.889069264069264,
+            "mean_rank": 1.3376623376623376
+          },
+          "weak(<0.35)": {
+            "n": 65,
+            "top1": 0.9076923076923077,
+            "top3": 0.9384615384615385,
+            "top5": 0.9692307692307692,
+            "mrr": 0.9305439005439006,
+            "mean_rank": 1.4307692307692308
+          }
+        },
+        "root_kind": {
+          "database": {
+            "n": 69,
+            "top1": 1.0,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 1.0,
+            "mean_rank": 1.0
+          },
+          "gateway": {
+            "n": 27,
+            "top1": 0.7037037037037037,
+            "top3": 0.8148148148148148,
+            "top5": 0.8518518518518519,
+            "mrr": 0.7840975896531452,
+            "mean_rank": 2.6666666666666665
+          },
+          "service": {
+            "n": 224,
+            "top1": 0.8169642857142857,
+            "top3": 0.9375,
+            "top5": 0.9642857142857143,
+            "mrr": 0.8852657015603445,
+            "mean_rank": 1.5401785714285714
+          }
+        }
+      },
+      "graph_pagerank": {
+        "fault_type": {
+          "cpu_spike": {
+            "n": 40,
+            "top1": 0.775,
+            "top3": 0.975,
+            "top5": 1.0,
+            "mrr": 0.8758333333333332,
+            "mean_rank": 1.325
+          },
+          "db_connection_failure": {
+            "n": 40,
+            "top1": 1.0,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 1.0,
+            "mean_rank": 1.0
+          },
+          "dependency_timeout": {
+            "n": 40,
+            "top1": 1.0,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 1.0,
+            "mean_rank": 1.0
+          },
+          "error_burst": {
+            "n": 40,
+            "top1": 0.975,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 0.9833333333333334,
+            "mean_rank": 1.05
+          },
+          "faulty_deployment": {
+            "n": 40,
+            "top1": 0.65,
+            "top3": 0.95,
+            "top5": 0.975,
+            "mrr": 0.796875,
+            "mean_rank": 1.625
+          },
+          "latency": {
+            "n": 40,
+            "top1": 1.0,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 1.0,
+            "mean_rank": 1.0
+          },
+          "memory_pressure": {
+            "n": 40,
+            "top1": 0.575,
+            "top3": 0.775,
+            "top5": 0.8,
+            "mrr": 0.697420634920635,
+            "mean_rank": 2.8
+          },
+          "misconfiguration": {
+            "n": 40,
+            "top1": 0.65,
+            "top3": 0.9,
+            "top5": 0.925,
+            "mrr": 0.7850480769230769,
+            "mean_rank": 1.975
+          }
+        },
+        "intensity": {
+          "medium": {
+            "n": 178,
+            "top1": 0.8033707865168539,
+            "top3": 0.9382022471910112,
+            "top5": 0.9606741573033708,
+            "mrr": 0.8770354021758515,
+            "mean_rank": 1.5224719101123596
+          },
+          "strong(>0.7)": {
+            "n": 77,
+            "top1": 0.8181818181818182,
+            "top3": 0.987012987012987,
+            "top5": 0.987012987012987,
+            "mrr": 0.9001236858379715,
+            "mean_rank": 1.2727272727272727
+          },
+          "weak(<0.35)": {
+            "n": 65,
+            "top1": 0.9076923076923077,
+            "top3": 0.9384615384615385,
+            "top5": 0.9384615384615385,
+            "mrr": 0.9249013806706115,
+            "mean_rank": 1.5692307692307692
+          }
+        },
+        "root_kind": {
+          "database": {
+            "n": 69,
+            "top1": 1.0,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 1.0,
+            "mean_rank": 1.0
+          },
+          "gateway": {
+            "n": 27,
+            "top1": 0.6666666666666666,
+            "top3": 0.8148148148148148,
+            "top5": 0.8888888888888888,
+            "mrr": 0.7565843621399176,
+            "mean_rank": 2.3333333333333335
+          },
+          "service": {
+            "n": 224,
+            "top1": 0.7946428571428571,
+            "top3": 0.9508928571428571,
+            "top5": 0.9598214285714286,
+            "mrr": 0.8755028453689169,
+            "mean_rank": 1.5133928571428572
+          }
+        }
+      },
+      "isolation_forest": {
+        "fault_type": {
+          "cpu_spike": {
+            "n": 40,
+            "top1": 0.85,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 0.9125,
+            "mean_rank": 1.225
+          },
+          "db_connection_failure": {
+            "n": 40,
+            "top1": 0.25,
+            "top3": 0.65,
+            "top5": 0.9,
+            "mrr": 0.4854166666666666,
+            "mean_rank": 3.125
+          },
+          "dependency_timeout": {
+            "n": 40,
+            "top1": 0.05,
+            "top3": 0.525,
+            "top5": 0.725,
+            "mrr": 0.34716360028860027,
+            "mean_rank": 4.2
+          },
+          "error_burst": {
+            "n": 40,
+            "top1": 0.275,
+            "top3": 0.675,
+            "top5": 0.95,
+            "mrr": 0.5208333333333334,
+            "mean_rank": 2.75
+          },
+          "faulty_deployment": {
+            "n": 40,
+            "top1": 0.625,
+            "top3": 0.975,
+            "top5": 1.0,
+            "mrr": 0.8008333333333333,
+            "mean_rank": 1.475
+          },
+          "latency": {
+            "n": 40,
+            "top1": 0.375,
+            "top3": 0.65,
+            "top5": 0.9,
+            "mrr": 0.5758928571428571,
+            "mean_rank": 2.75
+          },
+          "memory_pressure": {
+            "n": 40,
+            "top1": 0.325,
+            "top3": 0.625,
+            "top5": 0.75,
+            "mrr": 0.5232647907647908,
+            "mean_rank": 3.425
+          },
+          "misconfiguration": {
+            "n": 40,
+            "top1": 0.475,
+            "top3": 0.95,
+            "top5": 0.975,
+            "mrr": 0.6960714285714286,
+            "mean_rank": 1.875
+          }
+        },
+        "intensity": {
+          "medium": {
+            "n": 178,
+            "top1": 0.4157303370786517,
+            "top3": 0.7752808988764045,
+            "top5": 0.9044943820224719,
+            "mrr": 0.618789419070318,
+            "mean_rank": 2.539325842696629
+          },
+          "strong(>0.7)": {
+            "n": 77,
+            "top1": 0.35064935064935066,
+            "top3": 0.7272727272727273,
+            "top5": 0.8701298701298701,
+            "mrr": 0.5793083900226756,
+            "mean_rank": 2.7142857142857144
+          },
+          "weak(<0.35)": {
+            "n": 65,
+            "top1": 0.4307692307692308,
+            "top3": 0.7384615384615385,
+            "top5": 0.9230769230769231,
+            "mrr": 0.6111965811965813,
+            "mean_rank": 2.646153846153846
+          }
+        },
+        "root_kind": {
+          "database": {
+            "n": 69,
+            "top1": 0.14492753623188406,
+            "top3": 0.37681159420289856,
+            "top5": 0.7101449275362319,
+            "mrr": 0.3549119559989125,
+            "mean_rank": 4.434782608695652
+          },
+          "gateway": {
+            "n": 27,
+            "top1": 0.7037037037037037,
+            "top3": 0.8518518518518519,
+            "top5": 0.9259259259259259,
+            "mrr": 0.7988536155202821,
+            "mean_rank": 1.8888888888888888
+          },
+          "service": {
+            "n": 224,
+            "top1": 0.44642857142857145,
+            "top3": 0.8616071428571429,
+            "top5": 0.9553571428571429,
+            "mrr": 0.6625940527726242,
+            "mean_rank": 2.125
+          }
+        }
+      },
+      "graphsage": {
+        "fault_type": {
+          "cpu_spike": {
+            "n": 40,
+            "top1": 0.975,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 0.9875,
+            "mean_rank": 1.025
+          },
+          "db_connection_failure": {
+            "n": 40,
+            "top1": 1.0,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 1.0,
+            "mean_rank": 1.0
+          },
+          "dependency_timeout": {
+            "n": 40,
+            "top1": 1.0,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 1.0,
+            "mean_rank": 1.0
+          },
+          "error_burst": {
+            "n": 40,
+            "top1": 0.975,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 0.9875,
+            "mean_rank": 1.025
+          },
+          "faulty_deployment": {
+            "n": 40,
+            "top1": 1.0,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 1.0,
+            "mean_rank": 1.0
+          },
+          "latency": {
+            "n": 40,
+            "top1": 1.0,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 1.0,
+            "mean_rank": 1.0
+          },
+          "memory_pressure": {
+            "n": 40,
+            "top1": 0.8,
+            "top3": 0.85,
+            "top5": 0.975,
+            "mrr": 0.8518560606060606,
+            "mean_rank": 1.75
+          },
+          "misconfiguration": {
+            "n": 40,
+            "top1": 1.0,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 1.0,
+            "mean_rank": 1.0
+          }
+        },
+        "intensity": {
+          "medium": {
+            "n": 178,
+            "top1": 0.9550561797752809,
+            "top3": 0.9775280898876404,
+            "top5": 0.9943820224719101,
+            "mrr": 0.969799114742935,
+            "mean_rank": 1.1404494382022472
+          },
+          "strong(>0.7)": {
+            "n": 77,
+            "top1": 0.987012987012987,
+            "top3": 0.987012987012987,
+            "top5": 1.0,
+            "mrr": 0.9896103896103896,
+            "mean_rank": 1.051948051948052
+          },
+          "weak(<0.35)": {
+            "n": 65,
+            "top1": 0.9846153846153847,
+            "top3": 0.9846153846153847,
+            "top5": 1.0,
+            "mrr": 0.9884615384615385,
+            "mean_rank": 1.0461538461538462
+          }
+        },
+        "root_kind": {
+          "database": {
+            "n": 69,
+            "top1": 1.0,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 1.0,
+            "mean_rank": 1.0
+          },
+          "gateway": {
+            "n": 27,
+            "top1": 0.9259259259259259,
+            "top3": 0.9629629629629629,
+            "top5": 1.0,
+            "mrr": 0.9475308641975309,
+            "mean_rank": 1.1851851851851851
+          },
+          "service": {
+            "n": 224,
+            "top1": 0.9642857142857143,
+            "top3": 0.9776785714285714,
+            "top5": 0.9955357142857143,
+            "mrr": 0.9754058441558442,
+            "mean_rank": 1.1205357142857142
+          }
+        }
+      },
+      "gat": {
+        "fault_type": {
+          "cpu_spike": {
+            "n": 40,
+            "top1": 1.0,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 1.0,
+            "mean_rank": 1.0
+          },
+          "db_connection_failure": {
+            "n": 40,
+            "top1": 1.0,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 1.0,
+            "mean_rank": 1.0
+          },
+          "dependency_timeout": {
+            "n": 40,
+            "top1": 1.0,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 1.0,
+            "mean_rank": 1.0
+          },
+          "error_burst": {
+            "n": 40,
+            "top1": 0.9,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 0.95,
+            "mean_rank": 1.1
+          },
+          "faulty_deployment": {
+            "n": 40,
+            "top1": 1.0,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 1.0,
+            "mean_rank": 1.0
+          },
+          "latency": {
+            "n": 40,
+            "top1": 1.0,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 1.0,
+            "mean_rank": 1.0
+          },
+          "memory_pressure": {
+            "n": 40,
+            "top1": 0.85,
+            "top3": 0.9,
+            "top5": 0.9,
+            "mrr": 0.8841964285714287,
+            "mean_rank": 1.75
+          },
+          "misconfiguration": {
+            "n": 40,
+            "top1": 1.0,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 1.0,
+            "mean_rank": 1.0
+          }
+        },
+        "intensity": {
+          "medium": {
+            "n": 178,
+            "top1": 0.9662921348314607,
+            "top3": 0.9887640449438202,
+            "top5": 0.9887640449438202,
+            "mrr": 0.978892455858748,
+            "mean_rank": 1.1067415730337078
+          },
+          "strong(>0.7)": {
+            "n": 77,
+            "top1": 0.987012987012987,
+            "top3": 0.987012987012987,
+            "top5": 0.987012987012987,
+            "mrr": 0.989177489177489,
+            "mean_rank": 1.0649350649350648
+          },
+          "weak(<0.35)": {
+            "n": 65,
+            "top1": 0.9538461538461539,
+            "top3": 0.9846153846153847,
+            "top5": 0.9846153846153847,
+            "mrr": 0.9685897435897435,
+            "mean_rank": 1.1538461538461537
+          }
+        },
+        "root_kind": {
+          "database": {
+            "n": 69,
+            "top1": 1.0,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 1.0,
+            "mean_rank": 1.0
+          },
+          "gateway": {
+            "n": 27,
+            "top1": 1.0,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 1.0,
+            "mean_rank": 1.0
+          },
+          "service": {
+            "n": 224,
+            "top1": 0.9553571428571429,
+            "top3": 0.9821428571428571,
+            "top5": 0.9821428571428571,
+            "mrr": 0.9703922193877551,
+            "mean_rank": 1.1517857142857142
+          }
+        }
+      },
+      "mlp": {
+        "fault_type": {
+          "cpu_spike": {
+            "n": 40,
+            "top1": 1.0,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 1.0,
+            "mean_rank": 1.0
+          },
+          "db_connection_failure": {
+            "n": 40,
+            "top1": 1.0,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 1.0,
+            "mean_rank": 1.0
+          },
+          "dependency_timeout": {
+            "n": 40,
+            "top1": 1.0,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 1.0,
+            "mean_rank": 1.0
+          },
+          "error_burst": {
+            "n": 40,
+            "top1": 0.95,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 0.975,
+            "mean_rank": 1.05
+          },
+          "faulty_deployment": {
+            "n": 40,
+            "top1": 1.0,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 1.0,
+            "mean_rank": 1.0
+          },
+          "latency": {
+            "n": 40,
+            "top1": 1.0,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 1.0,
+            "mean_rank": 1.0
+          },
+          "memory_pressure": {
+            "n": 40,
+            "top1": 0.8,
+            "top3": 0.85,
+            "top5": 0.95,
+            "mrr": 0.8527083333333334,
+            "mean_rank": 1.85
+          },
+          "misconfiguration": {
+            "n": 40,
+            "top1": 0.975,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 0.9875,
+            "mean_rank": 1.025
+          }
+        },
+        "intensity": {
+          "medium": {
+            "n": 178,
+            "top1": 0.9719101123595506,
+            "top3": 0.9831460674157303,
+            "top5": 0.9943820224719101,
+            "mrr": 0.9805243445692884,
+            "mean_rank": 1.1123595505617978
+          },
+          "strong(>0.7)": {
+            "n": 77,
+            "top1": 0.961038961038961,
+            "top3": 0.987012987012987,
+            "top5": 1.0,
+            "mrr": 0.9766233766233766,
+            "mean_rank": 1.077922077922078
+          },
+          "weak(<0.35)": {
+            "n": 65,
+            "top1": 0.9538461538461539,
+            "top3": 0.9692307692307692,
+            "top5": 0.9846153846153847,
+            "mrr": 0.9673076923076923,
+            "mean_rank": 1.1692307692307693
+          }
+        },
+        "root_kind": {
+          "database": {
+            "n": 69,
+            "top1": 1.0,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 1.0,
+            "mean_rank": 1.0
+          },
+          "gateway": {
+            "n": 27,
+            "top1": 0.9629629629629629,
+            "top3": 1.0,
+            "top5": 1.0,
+            "mrr": 0.9814814814814815,
+            "mean_rank": 1.037037037037037
+          },
+          "service": {
+            "n": 224,
+            "top1": 0.9553571428571429,
+            "top3": 0.9732142857142857,
+            "top5": 0.9910714285714286,
+            "mrr": 0.969233630952381,
+            "mean_rank": 1.1607142857142858
+          }
+        }
+      }
+    },
+    "random_top3_expected_test": 0.2324382995745225
+  },
+  "ablations": {
+    "full": {
+      "top1": {
+        "mean": 0.965625,
+        "std": 0.00883883476483189
+      },
+      "top3": {
+        "mean": 0.984375,
+        "std": 0.004419417382415985
+      },
+      "mrr": {
+        "mean": 0.9769277597402597,
+        "std": 0.005777766448006878
+      }
+    },
+    "no_deploy_feature": {
+      "top1": {
+        "mean": 0.9703125,
+        "std": 0.0022097086912079927
+      },
+      "top3": {
+        "mean": 0.9890625,
+        "std": 0.002209708691207914
+      },
+      "mrr": {
+        "mean": 0.9807930871212123,
+        "std": 0.0025210767340599757
+      }
+    },
+    "no_resource_features": {
+      "top1": {
+        "mean": 0.9015625,
+        "std": 0.002209708691207914
+      },
+      "top3": {
+        "mean": 0.9625,
+        "std": 0.0
+      },
+      "mrr": {
+        "mean": 0.9352864583333333,
+        "std": 0.003167249124064611
+      }
+    },
+    "no_latency_features": {
+      "top1": {
+        "mean": 0.7375,
+        "std": 0.00883883476483189
+      },
+      "top3": {
+        "mean": 0.8359375,
+        "std": 0.0022097086912079927
+      },
+      "mrr": {
+        "mean": 0.803564773471229,
+        "std": 0.005082067122860278
+      }
+    },
+    "no_error_features": {
+      "top1": {
+        "mean": 0.871875,
+        "std": 0.0
+      },
+      "top3": {
+        "mean": 0.9296875,
+        "std": 0.00662912607362382
+      },
+      "mrr": {
+        "mean": 0.9101718637265511,
+        "std": 0.0024138596276502087
+      }
+    },
+    "messages_from_callees_only": {
+      "top1": {
+        "mean": 0.975,
+        "std": 0.0
+      },
+      "top3": {
+        "mean": 0.984375,
+        "std": 0.0
+      },
+      "mrr": {
+        "mean": 0.9817614937146188,
+        "std": 5.8535573222026074e-05
+      }
+    },
+    "messages_from_callers_only": {
+      "top1": {
+        "mean": 0.9640625,
+        "std": 0.002209708691207914
+      },
+      "top3": {
+        "mean": 0.9781249999999999,
+        "std": 0.004419417382415906
+      },
+      "mrr": {
+        "mean": 0.9746475074404761,
+        "std": 0.0020137285751425345
+      }
+    },
+    "undirected_messages": {
+      "top1": {
+        "mean": 0.965625,
+        "std": 0.00883883476483189
+      },
+      "top3": {
+        "mean": 0.9796875,
+        "std": 0.002209708691207914
+      },
+      "mrr": {
+        "mean": 0.9760739087301588,
+        "std": 0.005306808333012033
+      }
+    },
+    "no_graph (MLP)": {
+      "top1": {
+        "mean": 0.9796875,
+        "std": 0.006629126073623899
+      },
+      "top3": {
+        "mean": 0.99375,
+        "std": 0.0
+      },
+      "mrr": {
+        "mean": 0.9867956912878788,
+        "std": 0.003975801622438562
+      }
+    }
+  },
+  "end_to_end": {
+    "graphsage": {
+      "detector": "zscore",
+      "missed_incidents": 38,
+      "n": 320,
+      "top1": 0.871875,
+      "top3": 0.88125,
+      "top5": 0.88125,
+      "mrr": 0.8849257616416093,
+      "mean_rank": 2.6125
+    },
+    "gat": {
+      "detector": "zscore",
+      "missed_incidents": 38,
+      "n": 320,
+      "top1": 0.871875,
+      "top3": 0.878125,
+      "top5": 0.88125,
+      "mrr": 0.8846653449749425,
+      "mean_rank": 2.615625
+    }
+  }
+}

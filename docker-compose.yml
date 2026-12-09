@@ -1,0 +1,61 @@
+# Full local stack. `docker compose up --build`  ->  dashboard/API on http://localhost:8000,
+# Grafana on http://localhost:3000 (anonymous viewer), Prometheus on http://localhost:9090.
+x-shopapp: &shopapp
+  build: { context: ., dockerfile: infrastructure/docker/shopapp.Dockerfile }
+  volumes: [telemetry:/telemetry, runtime:/runtime]
+  environment: &shopenv
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+    SHOPAPP_URL_CATALOG: http://catalog:8102
+    SHOPAPP_URL_ORDERS: http://orders:8103
+    SHOPAPP_URL_INVENTORY: http://inventory:8104
+    SHOPAPP_URL_PAYMENTS: http://payments:8105
+
+services:
+  postgres:
+    image: postgres:16
+    environment: { POSTGRES_USER: rcp, POSTGRES_PASSWORD: rcp, POSTGRES_DB: rcp }
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U rcp"], interval: 5s, retries: 10 }
+
+  api:
+    build: { context: ., dockerfile: infrastructure/docker/api.Dockerfile }
+    depends_on: { postgres: { condition: service_healthy } }
+    env_file: [.env]
+    environment:
+      RCP_DATABASE_URL: postgresql+psycopg://rcp:rcp@postgres:5432/rcp
+      RCP_TELEMETRY_DIR: /telemetry
+      RCP_FAULT_CONFIG_PATH: /runtime/faults.json
+      RCP_SANDBOX_BACKEND: auto
+    # the namespace sandbox needs to create Linux namespaces inside the container
+    cap_add: [SYS_ADMIN]
+    security_opt: ["apparmor:unconfined", "seccomp:unconfined"]
+    volumes: [telemetry:/telemetry, runtime:/runtime, ./ml/experiments:/app/ml/experiments]
+    ports: ["8000:8000"]
+
+  gateway:   { <<: *shopapp, environment: { <<: *shopenv, SERVICE: gateway, PORT: "8101" }, ports: ["8101:8101"] }
+  catalog:   { <<: *shopapp, environment: { <<: *shopenv, SERVICE: catalog, PORT: "8102" } }
+  orders:    { <<: *shopapp, environment: { <<: *shopenv, SERVICE: orders, PORT: "8103" } }
+  inventory: { <<: *shopapp, environment: { <<: *shopenv, SERVICE: inventory, PORT: "8104" } }
+  payments:  { <<: *shopapp, environment: { <<: *shopenv, SERVICE: payments, PORT: "8105" } }
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.111.0
+    command: ["--config=/etc/otel/config.yaml"]
+    volumes: [./infrastructure/otel/collector.yaml:/etc/otel/config.yaml:ro, telemetry:/telemetry]
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    volumes: [./infrastructure/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro]
+    ports: ["9090:9090"]
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./infrastructure/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infrastructure/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["3000:3000"]
+
+volumes: { pgdata: {}, telemetry: {}, runtime: {} }

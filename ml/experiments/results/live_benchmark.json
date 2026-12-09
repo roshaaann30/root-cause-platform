@@ -1,0 +1,774 @@
+{
+  "generated_at": "2026-12-09T11:42:46Z",
+  "config": {
+    "repeats": 2,
+    "scenarios": [
+      "payments-bad-deploy",
+      "inventory-pool-misconfig",
+      "payments-latency",
+      "inventory-error-burst",
+      "inventory-db-outage",
+      "payments-dependency-timeout",
+      "catalog-cpu-spike",
+      "orders-memory-pressure"
+    ],
+    "baseline": 35,
+    "fault": 30,
+    "rps": 25
+  },
+  "summary": {
+    "runs": 16,
+    "detected": 16,
+    "false_incidents": 0,
+    "graphsage_top1": 1.0,
+    "graphsage_top3": 1.0,
+    "deepest_anomalous_top1": 0.875,
+    "deepest_anomalous_top3": 0.9375,
+    "investigated": 16,
+    "agent_correct": 16,
+    "patches_proposed": 4,
+    "patches_verified": 4,
+    "code_faults_with_verified_fix": 4,
+    "code_faults": 4,
+    "max_investigation_seconds": 8.4,
+    "mean_investigation_seconds": 1.791875
+  },
+  "runs": [
+    {
+      "scenario": "payments-bad-deploy",
+      "seed": 100,
+      "root_cause": "payments",
+      "fault_type": "faulty_deployment",
+      "load": {
+        "baseline": {
+          "sent": 876,
+          "ok": 876,
+          "failed": 0,
+          "error_rate": 0.0,
+          "p50_ms": 24.8,
+          "p95_ms": 72.4
+        },
+        "fault": {
+          "sent": 751,
+          "ok": 662,
+          "failed": 89,
+          "error_rate": 0.1185,
+          "p50_ms": 26.5,
+          "p95_ms": 80.9
+        }
+      },
+      "incidents_opened": 1,
+      "detected": true,
+      "false_incidents": 0,
+      "detection_delay_s": 34.3,
+      "ranks": {
+        "graphsage": 1,
+        "gat": 1,
+        "graph_deepest_anomalous": 1,
+        "graph_pagerank": 1,
+        "zscore_sum": 1
+      },
+      "investigation_status": "completed",
+      "agent_suspect": "payments",
+      "agent_category": "code_change",
+      "agent_confidence": 0.95,
+      "agent_correct": true,
+      "investigation_seconds": 8.4,
+      "tool_calls": 11,
+      "patches_proposed": 1,
+      "patches_verified": 1,
+      "patch_status": "verified",
+      "duration_s": 86.1
+    },
+    {
+      "scenario": "inventory-pool-misconfig",
+      "seed": 100,
+      "root_cause": "inventory",
+      "fault_type": "misconfiguration",
+      "load": {
+        "baseline": {
+          "sent": 876,
+          "ok": 876,
+          "failed": 0,
+          "error_rate": 0.0,
+          "p50_ms": 24.7,
+          "p95_ms": 71.8
+        },
+        "fault": {
+          "sent": 751,
+          "ok": 751,
+          "failed": 0,
+          "error_rate": 0.0,
+          "p50_ms": 30.7,
+          "p95_ms": 94.2
+        }
+      },
+      "incidents_opened": 1,
+      "detected": true,
+      "false_incidents": 0,
+      "detection_delay_s": 34.4,
+      "ranks": {
+        "graphsage": 1,
+        "gat": 1,
+        "graph_deepest_anomalous": 1,
+        "graph_pagerank": 1,
+        "zscore_sum": 2
+      },
+      "investigation_status": "completed",
+      "agent_suspect": "inventory",
+      "agent_category": "configuration_change",
+      "agent_confidence": 0.6,
+      "agent_correct": true,
+      "investigation_seconds": 6.14,
+      "tool_calls": 11,
+      "patches_proposed": 1,
+      "patches_verified": 1,
+      "patch_status": "verified",
+      "duration_s": 82.7
+    },
+    {
+      "scenario": "payments-latency",
+      "seed": 100,
+      "root_cause": "payments",
+      "fault_type": "latency",
+      "load": {
+        "baseline": {
+          "sent": 876,
+          "ok": 876,
+          "failed": 0,
+          "error_rate": 0.0,
+          "p50_ms": 23.1,
+          "p95_ms": 68.2
+        },
+        "fault": {
+          "sent": 751,
+          "ok": 751,
+          "failed": 0,
+          "error_rate": 0.0,
+          "p50_ms": 22.0,
+          "p95_ms": 853.2
+        }
+      },
+      "incidents_opened": 1,
+      "detected": true,
+      "false_incidents": 0,
+      "detection_delay_s": 36.3,
+      "ranks": {
+        "graphsage": 1,
+        "gat": 1,
+        "graph_deepest_anomalous": 1,
+        "graph_pagerank": 2,
+        "zscore_sum": 2
+      },
+      "investigation_status": "completed",
+      "agent_suspect": "payments",
+      "agent_category": "latency_degradation",
+      "agent_confidence": 0.45,
+      "agent_correct": true,
+      "investigation_seconds": 0.1,
+      "tool_calls": 10,
+      "patches_proposed": 0,
+      "patches_verified": 0,
+      "patch_status": null,
+      "duration_s": 75.9
+    },
+    {
+      "scenario": "inventory-error-burst",
+      "seed": 100,
+      "root_cause": "inventory",
+      "fault_type": "error_burst",
+      "load": {
+        "baseline": {
+          "sent": 876,
+          "ok": 876,
+          "failed": 0,
+          "error_rate": 0.0,
+          "p50_ms": 25.3,
+          "p95_ms": 74.2
+        },
+        "fault": {
+          "sent": 751,
+          "ok": 435,
+          "failed": 316,
+          "error_rate": 0.4208,
+          "p50_ms": 20.7,
+          "p95_ms": 70.2
+        }
+      },
+      "incidents_opened": 1,
+      "detected": true,
+      "false_incidents": 0,
+      "detection_delay_s": 37.3,
+      "ranks": {
+        "graphsage": 1,
+        "gat": 1,
+        "graph_deepest_anomalous": 1,
+        "graph_pagerank": 1,
+        "zscore_sum": 3
+      },
+      "investigation_status": "completed",
+      "agent_suspect": "inventory",
+      "agent_category": "error_spike",
+      "agent_confidence": 0.9,
+      "agent_correct": true,
+      "investigation_seconds": 0.1,
+      "tool_calls": 10,
+      "patches_proposed": 0,
+      "patches_verified": 0,
+      "patch_status": null,
+      "duration_s": 75.9
+    },
+    {
+      "scenario": "inventory-db-outage",
+      "seed": 100,
+      "root_cause": "inventory-db",
+      "fault_type": "db_connection_failure",
+      "load": {
+        "baseline": {
+          "sent": 876,
+          "ok": 876,
+          "failed": 0,
+          "error_rate": 0.0,
+          "p50_ms": 24.8,
+          "p95_ms": 71.5
+        },
+        "fault": {
+          "sent": 751,
+          "ok": 195,
+          "failed": 556,
+          "error_rate": 0.7403,
+          "p50_ms": 215.4,
+          "p95_ms": 235.4
+        }
+      },
+      "incidents_opened": 1,
+      "detected": true,
+      "false_incidents": 0,
+      "detection_delay_s": 37.1,
+      "ranks": {
+        "graphsage": 1,
+        "gat": 1,
+        "graph_deepest_anomalous": 1,
+        "graph_pagerank": 1,
+        "zscore_sum": 1
+      },
+      "investigation_status": "completed",
+      "agent_suspect": "inventory-db",
+      "agent_category": "dependency_failure",
+      "agent_confidence": 0.6,
+      "agent_correct": true,
+      "investigation_seconds": 0.12,
+      "tool_calls": 9,
+      "patches_proposed": 0,
+      "patches_verified": 0,
+      "patch_status": null,
+      "duration_s": 74.9
+    },
+    {
+      "scenario": "payments-dependency-timeout",
+      "seed": 100,
+      "root_cause": "payments",
+      "fault_type": "dependency_timeout",
+      "load": {
+        "baseline": {
+          "sent": 876,
+          "ok": 876,
+          "failed": 0,
+          "error_rate": 0.0,
+          "p50_ms": 23.1,
+          "p95_ms": 68.8
+        },
+        "fault": {
+          "sent": 751,
+          "ok": 591,
+          "failed": 160,
+          "error_rate": 0.213,
+          "p50_ms": 23.2,
+          "p95_ms": 1573.0
+        }
+      },
+      "incidents_opened": 1,
+      "detected": true,
+      "false_incidents": 0,
+      "detection_delay_s": 34.9,
+      "ranks": {
+        "graphsage": 1,
+        "gat": 1,
+        "graph_deepest_anomalous": 1,
+        "graph_pagerank": 1,
+        "zscore_sum": 3
+      },
+      "investigation_status": "completed",
+      "agent_suspect": "payments",
+      "agent_category": "latency_degradation",
+      "agent_confidence": 0.75,
+      "agent_correct": true,
+      "investigation_seconds": 0.08,
+      "tool_calls": 10,
+      "patches_proposed": 0,
+      "patches_verified": 0,
+      "patch_status": null,
+      "duration_s": 77.7
+    },
+    {
+      "scenario": "catalog-cpu-spike",
+      "seed": 100,
+      "root_cause": "catalog",
+      "fault_type": "cpu_spike",
+      "load": {
+        "baseline": {
+          "sent": 876,
+          "ok": 876,
+          "failed": 0,
+          "error_rate": 0.0,
+          "p50_ms": 23.6,
+          "p95_ms": 69.2
+        },
+        "fault": {
+          "sent": 751,
+          "ok": 138,
+          "failed": 613,
+          "error_rate": 0.8162,
+          "p50_ms": 3007.9,
+          "p95_ms": 3018.3
+        }
+      },
+      "incidents_opened": 1,
+      "detected": true,
+      "false_incidents": 0,
+      "detection_delay_s": 37.5,
+      "ranks": {
+        "graphsage": 1,
+        "gat": 2,
+        "graph_deepest_anomalous": 1,
+        "graph_pagerank": 1,
+        "zscore_sum": 3
+      },
+      "investigation_status": "completed",
+      "agent_suspect": "catalog",
+      "agent_category": "resource_exhaustion",
+      "agent_confidence": 0.75,
+      "agent_correct": true,
+      "investigation_seconds": 0.06,
+      "tool_calls": 10,
+      "patches_proposed": 0,
+      "patches_verified": 0,
+      "patch_status": null,
+      "duration_s": 77.5
+    },
+    {
+      "scenario": "orders-memory-pressure",
+      "seed": 100,
+      "root_cause": "orders",
+      "fault_type": "memory_pressure",
+      "load": {
+        "baseline": {
+          "sent": 876,
+          "ok": 876,
+          "failed": 0,
+          "error_rate": 0.0,
+          "p50_ms": 23.5,
+          "p95_ms": 69.6
+        },
+        "fault": {
+          "sent": 751,
+          "ok": 751,
+          "failed": 0,
+          "error_rate": 0.0,
+          "p50_ms": 25.9,
+          "p95_ms": 337.3
+        }
+      },
+      "incidents_opened": 1,
+      "detected": true,
+      "false_incidents": 0,
+      "detection_delay_s": 32.5,
+      "ranks": {
+        "graphsage": 1,
+        "gat": 1,
+        "graph_deepest_anomalous": 1,
+        "graph_pagerank": 2,
+        "zscore_sum": 1
+      },
+      "investigation_status": "completed",
+      "agent_suspect": "orders",
+      "agent_category": "resource_exhaustion",
+      "agent_confidence": 0.6,
+      "agent_correct": true,
+      "investigation_seconds": 0.08,
+      "tool_calls": 10,
+      "patches_proposed": 0,
+      "patches_verified": 0,
+      "patch_status": null,
+      "duration_s": 75.1
+    },
+    {
+      "scenario": "payments-bad-deploy",
+      "seed": 101,
+      "root_cause": "payments",
+      "fault_type": "faulty_deployment",
+      "load": {
+        "baseline": {
+          "sent": 876,
+          "ok": 876,
+          "failed": 0,
+          "error_rate": 0.0,
+          "p50_ms": 23.4,
+          "p95_ms": 70.0
+        },
+        "fault": {
+          "sent": 751,
+          "ok": 660,
+          "failed": 91,
+          "error_rate": 0.1212,
+          "p50_ms": 21.8,
+          "p95_ms": 68.7
+        }
+      },
+      "incidents_opened": 1,
+      "detected": true,
+      "false_incidents": 0,
+      "detection_delay_s": 33.9,
+      "ranks": {
+        "graphsage": 1,
+        "gat": 1,
+        "graph_deepest_anomalous": 1,
+        "graph_pagerank": 1,
+        "zscore_sum": 1
+      },
+      "investigation_status": "completed",
+      "agent_suspect": "payments",
+      "agent_category": "code_change",
+      "agent_confidence": 0.95,
+      "agent_correct": true,
+      "investigation_seconds": 6.89,
+      "tool_calls": 11,
+      "patches_proposed": 1,
+      "patches_verified": 1,
+      "patch_status": "verified",
+      "duration_s": 83.2
+    },
+    {
+      "scenario": "inventory-pool-misconfig",
+      "seed": 101,
+      "root_cause": "inventory",
+      "fault_type": "misconfiguration",
+      "load": {
+        "baseline": {
+          "sent": 876,
+          "ok": 876,
+          "failed": 0,
+          "error_rate": 0.0,
+          "p50_ms": 21.6,
+          "p95_ms": 66.7
+        },
+        "fault": {
+          "sent": 751,
+          "ok": 751,
+          "failed": 0,
+          "error_rate": 0.0,
+          "p50_ms": 24.2,
+          "p95_ms": 87.0
+        }
+      },
+      "incidents_opened": 1,
+      "detected": true,
+      "false_incidents": 0,
+      "detection_delay_s": 36.1,
+      "ranks": {
+        "graphsage": 1,
+        "gat": 1,
+        "graph_deepest_anomalous": 1,
+        "graph_pagerank": 1,
+        "zscore_sum": 1
+      },
+      "investigation_status": "completed",
+      "agent_suspect": "inventory",
+      "agent_category": "configuration_change",
+      "agent_confidence": 0.6,
+      "agent_correct": true,
+      "investigation_seconds": 5.98,
+      "tool_calls": 11,
+      "patches_proposed": 1,
+      "patches_verified": 1,
+      "patch_status": "verified",
+      "duration_s": 81.3
+    },
+    {
+      "scenario": "payments-latency",
+      "seed": 101,
+      "root_cause": "payments",
+      "fault_type": "latency",
+      "load": {
+        "baseline": {
+          "sent": 876,
+          "ok": 876,
+          "failed": 0,
+          "error_rate": 0.0,
+          "p50_ms": 22.7,
+          "p95_ms": 68.5
+        },
+        "fault": {
+          "sent": 751,
+          "ok": 751,
+          "failed": 0,
+          "error_rate": 0.0,
+          "p50_ms": 21.7,
+          "p95_ms": 851.4
+        }
+      },
+      "incidents_opened": 1,
+      "detected": true,
+      "false_incidents": 0,
+      "detection_delay_s": 37.4,
+      "ranks": {
+        "graphsage": 1,
+        "gat": 1,
+        "graph_deepest_anomalous": 1,
+        "graph_pagerank": 1,
+        "zscore_sum": 1
+      },
+      "investigation_status": "completed",
+      "agent_suspect": "payments",
+      "agent_category": "latency_degradation",
+      "agent_confidence": 0.45,
+      "agent_correct": true,
+      "investigation_seconds": 0.06,
+      "tool_calls": 10,
+      "patches_proposed": 0,
+      "patches_verified": 0,
+      "patch_status": null,
+      "duration_s": 75.3
+    },
+    {
+      "scenario": "inventory-error-burst",
+      "seed": 101,
+      "root_cause": "inventory",
+      "fault_type": "error_burst",
+      "load": {
+        "baseline": {
+          "sent": 876,
+          "ok": 876,
+          "failed": 0,
+          "error_rate": 0.0,
+          "p50_ms": 22.0,
+          "p95_ms": 67.3
+        },
+        "fault": {
+          "sent": 751,
+          "ok": 448,
+          "failed": 303,
+          "error_rate": 0.4035,
+          "p50_ms": 18.9,
+          "p95_ms": 67.3
+        }
+      },
+      "incidents_opened": 1,
+      "detected": true,
+      "false_incidents": 0,
+      "detection_delay_s": 36.7,
+      "ranks": {
+        "graphsage": 1,
+        "gat": 1,
+        "graph_deepest_anomalous": 1,
+        "graph_pagerank": 1,
+        "zscore_sum": 3
+      },
+      "investigation_status": "completed",
+      "agent_suspect": "inventory",
+      "agent_category": "error_spike",
+      "agent_confidence": 0.9,
+      "agent_correct": true,
+      "investigation_seconds": 0.06,
+      "tool_calls": 10,
+      "patches_proposed": 0,
+      "patches_verified": 0,
+      "patch_status": null,
+      "duration_s": 74.2
+    },
+    {
+      "scenario": "inventory-db-outage",
+      "seed": 101,
+      "root_cause": "inventory-db",
+      "fault_type": "db_connection_failure",
+      "load": {
+        "baseline": {
+          "sent": 876,
+          "ok": 876,
+          "failed": 0,
+          "error_rate": 0.0,
+          "p50_ms": 22.3,
+          "p95_ms": 67.7
+        },
+        "fault": {
+          "sent": 751,
+          "ok": 210,
+          "failed": 541,
+          "error_rate": 0.7204,
+          "p50_ms": 213.8,
+          "p95_ms": 238.3
+        }
+      },
+      "incidents_opened": 1,
+      "detected": true,
+      "false_incidents": 0,
+      "detection_delay_s": 36.8,
+      "ranks": {
+        "graphsage": 1,
+        "gat": 1,
+        "graph_deepest_anomalous": 1,
+        "graph_pagerank": 1,
+        "zscore_sum": 2
+      },
+      "investigation_status": "completed",
+      "agent_suspect": "inventory-db",
+      "agent_category": "dependency_failure",
+      "agent_confidence": 0.6,
+      "agent_correct": true,
+      "investigation_seconds": 0.08,
+      "tool_calls": 9,
+      "patches_proposed": 0,
+      "patches_verified": 0,
+      "patch_status": null,
+      "duration_s": 75.2
+    },
+    {
+      "scenario": "payments-dependency-timeout",
+      "seed": 101,
+      "root_cause": "payments",
+      "fault_type": "dependency_timeout",
+      "load": {
+        "baseline": {
+          "sent": 876,
+          "ok": 876,
+          "failed": 0,
+          "error_rate": 0.0,
+          "p50_ms": 21.2,
+          "p95_ms": 65.8
+        },
+        "fault": {
+          "sent": 751,
+          "ok": 587,
+          "failed": 164,
+          "error_rate": 0.2184,
+          "p50_ms": 20.3,
+          "p95_ms": 1567.7
+        }
+      },
+      "incidents_opened": 1,
+      "detected": true,
+      "false_incidents": 0,
+      "detection_delay_s": 38.1,
+      "ranks": {
+        "graphsage": 1,
+        "gat": 1,
+        "graph_deepest_anomalous": 1,
+        "graph_pagerank": 1,
+        "zscore_sum": 3
+      },
+      "investigation_status": "completed",
+      "agent_suspect": "payments",
+      "agent_category": "latency_degradation",
+      "agent_confidence": 0.75,
+      "agent_correct": true,
+      "investigation_seconds": 0.05,
+      "tool_calls": 10,
+      "patches_proposed": 0,
+      "patches_verified": 0,
+      "patch_status": null,
+      "duration_s": 76.3
+    },
+    {
+      "scenario": "catalog-cpu-spike",
+      "seed": 101,
+      "root_cause": "catalog",
+      "fault_type": "cpu_spike",
+      "load": {
+        "baseline": {
+          "sent": 876,
+          "ok": 876,
+          "failed": 0,
+          "error_rate": 0.0,
+          "p50_ms": 22.1,
+          "p95_ms": 67.4
+        },
+        "fault": {
+          "sent": 751,
+          "ok": 244,
+          "failed": 507,
+          "error_rate": 0.6751,
+          "p50_ms": 3008.2,
+          "p95_ms": 3023.8
+        }
+      },
+      "incidents_opened": 1,
+      "detected": true,
+      "false_incidents": 0,
+      "detection_delay_s": 35.6,
+      "ranks": {
+        "graphsage": 1,
+        "gat": 1,
+        "graph_deepest_anomalous": 3,
+        "graph_pagerank": 3,
+        "zscore_sum": 2
+      },
+      "investigation_status": "completed",
+      "agent_suspect": "catalog",
+      "agent_category": "resource_exhaustion",
+      "agent_confidence": 0.75,
+      "agent_correct": true,
+      "investigation_seconds": 0.41,
+      "tool_calls": 10,
+      "patches_proposed": 0,
+      "patches_verified": 0,
+      "patch_status": null,
+      "duration_s": 77.9
+    },
+    {
+      "scenario": "orders-memory-pressure",
+      "seed": 101,
+      "root_cause": "orders",
+      "fault_type": "memory_pressure",
+      "load": {
+        "baseline": {
+          "sent": 876,
+          "ok": 876,
+          "failed": 0,
+          "error_rate": 0.0,
+          "p50_ms": 23.0,
+          "p95_ms": 70.3
+        },
+        "fault": {
+          "sent": 751,
+          "ok": 751,
+          "failed": 0,
+          "error_rate": 0.0,
+          "p50_ms": 22.0,
+          "p95_ms": 451.9
+        }
+      },
+      "incidents_opened": 1,
+      "detected": true,
+      "false_incidents": 0,
+      "detection_delay_s": 31.0,
+      "ranks": {
+        "graphsage": 1,
+        "gat": 1,
+        "graph_deepest_anomalous": 4,
+        "graph_pagerank": 2,
+        "zscore_sum": 1
+      },
+      "investigation_status": "completed",
+      "agent_suspect": "orders",
+      "agent_category": "resource_exhaustion",
+      "agent_confidence": 0.6,
+      "agent_correct": true,
+      "investigation_seconds": 0.06,
+      "tool_calls": 10,
+      "patches_proposed": 0,
+      "patches_verified": 0,
+      "patch_status": null,
+      "duration_s": 75.1
+    }
+  ]
+}
