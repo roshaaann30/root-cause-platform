@@ -91,11 +91,11 @@ def main(argv: list[str] | None = None) -> None:
         from rcp.db import session_scope
         from rcp.partitions import maintain, stats
 
-        s = get_settings()
+        cfg = get_settings()
         with session_scope() as session:
             if args.partitions_cmd == "maintain":
-                out = maintain(session, args.days_ahead if args.days_ahead is not None else s.partition_days_ahead,
-                               args.retain_days if args.retain_days is not None else s.telemetry_retention_days)
+                out = maintain(session, args.days_ahead if args.days_ahead is not None else cfg.partition_days_ahead,
+                               args.retain_days if args.retain_days is not None else cfg.telemetry_retention_days)
                 print(json.dumps(out, indent=2))
             else:
                 for st in stats(session):

@@ -127,10 +127,10 @@ def stats(session: Session) -> list[PartitionStat]:
     out = []
     for table in PARTITIONED:
         for name in existing_partitions(session, table):
-            rows, size = session.execute(text(
+            row = session.execute(text(
                 "SELECT greatest(c.reltuples, 0)::bigint, pg_total_relation_size(c.oid) FROM pg_class c "
                 "WHERE c.relname = :n"), {"n": name}).one()
-            out.append(PartitionStat(table, name, int(rows), int(size)))
+            out.append(PartitionStat(table, name, int(row[0]), int(row[1])))
     return out
 
 
