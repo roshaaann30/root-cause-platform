@@ -50,7 +50,10 @@ class Settings(BaseSettings):
     sandbox_memory_mb: int = 1536
     sandbox_cpu_seconds: int = 240
     sandbox_allow_weak_isolation: bool = False
-    sandbox_root: Path = Path("/var/tmp/rcp-sandbox")  # disposable workspaces; must be owned by the worker user
+    sandbox_root: Path = Path("/var/tmp/rcp-sandbox")
+    # Additional host directories masked with tmpfs inside the sandbox (containers add the data volume
+    # and the platform source, e.g. ["/var/lib/rcp", "/telemetry", "/app"]).
+    sandbox_extra_hidden_dirs: list[str] = []  # disposable workspaces; must be owned by the worker user
     # Interpreter used to run the target repository's tests. Default: the platform's own interpreter.
     # It is invoked by absolute path (never resolved through PATH) and validated before every run.
     sandbox_python: Path | None = None

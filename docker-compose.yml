@@ -1,8 +1,45 @@
-# Full local stack. `docker compose up --build`  ->  dashboard/API on http://localhost:8000,
-# Grafana on http://localhost:3000 (anonymous viewer), Prometheus on http://localhost:9090.
+# Full local stack: `cp .env.example .env`, set the passwords, then `docker compose up --build`.
+#   dashboard/API  http://localhost:8000      (create the first admin: see docs/DEPLOYMENT.md)
+#   Grafana        http://localhost:3000      (admin password from GRAFANA_ADMIN_PASSWORD)
+#   Prometheus     http://localhost:9090
+#
+# Privilege model (docs/SECURITY.md#containers):
+#   api     uid 10001, read-only rootfs, cap_drop ALL, no-new-privileges, default seccomp + AppArmor
+#   worker  uid 10001, read-only rootfs, cap_drop ALL, no-new-privileges, seccomp = Docker default + the
+#           namespace/mount syscalls the rootless sandbox needs (infrastructure/docker/seccomp-worker.json).
+#           AppArmor's docker-default profile denies mount(2), so the worker runs unconfined by AppArmor;
+#           it still holds no capabilities and has no route to the internet (internal network).
+#   Previously the API ran as root with CAP_SYS_ADMIN and seccomp/AppArmor disabled.
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:size=256m,mode=1777"]
+
+x-platform: &platform
+  build: { context: ., dockerfile: infrastructure/docker/platform.Dockerfile }
+  image: ${RCP_IMAGE:-rcp-platform:dev}
+  # explicit variables only (no env_file): each service receives just the secrets it needs
+  environment: &platformenv
+    RCP_LLM_PROVIDER: ${RCP_LLM_PROVIDER:-offline}
+    RCP_LLM_MODEL: ${RCP_LLM_MODEL:-claude-sonnet-5-5}
+    RCP_LOG_LEVEL: ${RCP_LOG_LEVEL:-INFO}
+    RCP_DATABASE_URL: postgresql+psycopg://rcp:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/rcp
+    RCP_TELEMETRY_DIR: /telemetry
+    RCP_FAULT_CONFIG_PATH: /runtime/faults.json
+    RCP_SANDBOX_EXTRA_HIDDEN_DIRS: '["/var/lib/rcp", "/telemetry", "/runtime", "/app"]'
+  volumes:
+    - rcpdata:/var/lib/rcp
+    - telemetry:/telemetry
+    - runtime:/runtime
+  depends_on: { postgres: { condition: service_healthy } }
+
 x-shopapp: &shopapp
+  <<: *hardening
   build: { context: ., dockerfile: infrastructure/docker/shopapp.Dockerfile }
+  image: ${SHOPAPP_IMAGE:-rcp-shopapp:dev}
   volumes: [telemetry:/telemetry, runtime:/runtime]
+  networks: [shop]
   environment: &shopenv
     OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
     SHOPAPP_URL_CATALOG: http://catalog:8102
@@ -13,24 +50,50 @@ x-shopapp: &shopapp
 services:
   postgres:
     image: postgres:16
-    environment: { POSTGRES_USER: rcp, POSTGRES_PASSWORD: rcp, POSTGRES_DB: rcp }
+    environment:
+      POSTGRES_USER: rcp
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: rcp
     volumes: [pgdata:/var/lib/postgresql/data]
+    networks: [backend]
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U rcp"], interval: 5s, retries: 10 }
 
+  migrate:
+    <<: [*platform, *hardening]
+    command: ["alembic", "upgrade", "head"]
+    networks: [backend]
+    restart: "no"
+
   api:
-    build: { context: ., dockerfile: infrastructure/docker/api.Dockerfile }
-    depends_on: { postgres: { condition: service_healthy } }
-    env_file: [.env]
+    <<: [*platform, *hardening]
+    depends_on: { migrate: { condition: service_completed_successfully } }
     environment:
-      RCP_DATABASE_URL: postgresql+psycopg://rcp:rcp@postgres:5432/rcp
-      RCP_TELEMETRY_DIR: /telemetry
-      RCP_FAULT_CONFIG_PATH: /runtime/faults.json
-      RCP_SANDBOX_BACKEND: auto
-    # the namespace sandbox needs to create Linux namespaces inside the container
-    cap_add: [SYS_ADMIN]
-    security_opt: ["apparmor:unconfined", "seccomp:unconfined"]
-    volumes: [telemetry:/telemetry, runtime:/runtime, ./ml/experiments:/app/ml/experiments]
+      <<: *platformenv
+      RCP_AUTH_COOKIE_SECURE: ${RCP_AUTH_COOKIE_SECURE:-true}
+    networks: [backend, frontend]
     ports: ["8000:8000"]
+
+  worker:
+    <<: [*platform, *hardening]
+    command: ["python", "-m", "rcp.cli", "worker"]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    environment:
+      <<: *platformenv
+      RCP_ANTHROPIC_API_KEY: ${RCP_ANTHROPIC_API_KEY:-}
+      RCP_OPENAI_API_KEY: ${RCP_OPENAI_API_KEY:-}
+      RCP_WORKER_LEASE_SECONDS: ${RCP_WORKER_LEASE_SECONDS:-120}
+      RCP_TELEMETRY_RETENTION_DAYS: ${RCP_TELEMETRY_RETENTION_DAYS:-30}
+    security_opt:
+      - "no-new-privileges:true"
+      - "seccomp=./infrastructure/docker/seccomp-worker.json"
+      - "apparmor=unconfined"
+    tmpfs:
+      - "/tmp:size=256m,mode=1777"
+      - "/var/tmp/rcp-sandbox:size=1g,uid=10001,gid=10001,mode=0700"
+    # backend only: no internet egress. To use an LLM provider, attach an egress network
+    # (or an allow-listing proxy) to this service.
+    networks: [backend]
+    healthcheck: { disable: true }
 
   gateway:   { <<: *shopapp, environment: { <<: *shopenv, SERVICE: gateway, PORT: "8101" }, ports: ["8101:8101"] }
   catalog:   { <<: *shopapp, environment: { <<: *shopenv, SERVICE: catalog, PORT: "8102" } }
@@ -42,20 +105,28 @@ services:
     image: otel/opentelemetry-collector-contrib:0.111.0
     command: ["--config=/etc/otel/config.yaml"]
     volumes: [./infrastructure/otel/collector.yaml:/etc/otel/config.yaml:ro, telemetry:/telemetry]
+    networks: [shop]
 
   prometheus:
     image: prom/prometheus:v2.54.1
     volumes: [./infrastructure/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro]
-    ports: ["9090:9090"]
+    networks: [backend, shop, frontend]
+    ports: ["127.0.0.1:9090:9090"]
 
   grafana:
     image: grafana/grafana:11.2.0
     environment:
-      GF_AUTH_ANONYMOUS_ENABLED: "true"
-      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
     volumes:
       - ./infrastructure/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./infrastructure/grafana/dashboards:/var/lib/grafana/dashboards:ro
-    ports: ["3000:3000"]
+    networks: [frontend]
+    ports: ["127.0.0.1:3000:3000"]
 
-volumes: { pgdata: {}, telemetry: {}, runtime: {} }
+networks:
+  backend: { internal: true }
+  shop: {}
+  frontend: {}
+
+volumes: { pgdata: {}, rcpdata: {}, telemetry: {}, runtime: {} }

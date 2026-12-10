@@ -214,8 +214,12 @@ def _q(s: str) -> str:
     return "'" + s.replace("'", "'\\''") + "'"
 
 
-def _under_hidden(path: str) -> bool:
-    return any(path == d or path.startswith(d + "/") for d in HIDDEN_DIRS)
+def _hidden_dirs(settings: Settings) -> tuple[str, ...]:
+    return tuple(dict.fromkeys([*HIDDEN_DIRS, *settings.sandbox_extra_hidden_dirs]))
+
+
+def _under(path: str, dirs: tuple[str, ...]) -> bool:
+    return any(path == d or path.startswith(d.rstrip("/") + "/") for d in dirs)
 
 
 class NamespaceSandbox(SandboxBackend):
@@ -254,12 +258,15 @@ class NamespaceSandbox(SandboxBackend):
 
     def _mount_script(self, stage: Path) -> tuple[str, list[str]]:
         """Shell fragment that hides host dirs and re-exposes the interpreter prefixes read-only."""
-        expose = [p for p in self.interp.prefixes if _under_hidden(p)]
+        hidden = _hidden_dirs(self.settings)
+        if _under(str(self.root), hidden):
+            raise SandboxEnvironmentError(f"sandbox root {self.root} must not be inside a masked directory")
+        expose = [p for p in self.interp.prefixes if _under(p, hidden)]
         steps = ["mount --make-rprivate /"]
         for i, src in enumerate(expose):  # stash a read-only bind of each prefix before masking
             dst = stage / str(i)
             steps += [f"mount --bind {_q(src)} {_q(str(dst))}", f"mount -o remount,bind,ro {_q(str(dst))}"]
-        steps += [f"mount -t tmpfs -o size=16m,mode=755 tmpfs {d}" for d in HIDDEN_DIRS if Path(d).is_dir()]
+        steps += [f"mount -t tmpfs -o size=16m,mode=755 tmpfs {_q(d)}" for d in hidden if Path(d).is_dir()]
         for i, target in enumerate(expose):  # put each prefix back at its original path
             src = str(stage / str(i))
             steps += [f"mkdir -p {_q(target)}", f"mount --bind {_q(src)} {_q(target)}",
