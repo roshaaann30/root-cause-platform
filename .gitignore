@@ -25,3 +25,4 @@ ml/experiments/artifacts/*
 coverage.xml
 dashboard/coverage/
 ml/experiments/results/*quick*
+dashboard/tsconfig.tsbuildinfo
