@@ -3,15 +3,18 @@ commits the verified patch onto a new ``staging/*`` branch via a temporary git w
 
 from __future__ import annotations
 
+import hashlib
 import shutil
 import subprocess
 import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from rcp.models import Approval, Incident, Patch
+from rcp.models import Approval, Incident, Patch, User
+from rcp.security import audit, has_role
 
 
 class ApprovalError(RuntimeError):
@@ -37,7 +40,7 @@ def promote_to_staging(repo: Path, patch: Patch, reviewer: str) -> str:
         _git(wt, "add", "-A")
         _git(wt, "-c", "user.name=RCP Platform", "-c", "user.email=rcp@localhost", "commit", "-q", "-m",
              f"fix: automated remediation for incident {patch.incident_id} (patch {patch.id})\n\n"
-             f"{patch.rationale}\n\nVerified-in-sandbox: yes\nApproved-by: {reviewer}")
+             f"{patch.rationale}\n\nVerified-in-sandbox: yes\nApproved-by: {reviewer} (authenticated)")
         return branch
     except ApprovalError:
         subprocess.run(["git", "-C", str(repo), "branch", "-D", branch], capture_output=True)
@@ -47,8 +50,16 @@ def promote_to_staging(repo: Path, patch: Patch, reviewer: str) -> str:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-def decide(session: Session, repo: Path, patch_id: int, decision: str, reviewer: str, comment: str | None) -> Patch:
-    patch = session.get(Patch, patch_id)
+class ApprovalForbidden(ApprovalError):
+    pass
+
+
+def decide(session: Session, repo: Path, patch_id: int, decision: str, reviewer: User, comment: str | None) -> Patch:
+    """Record a human decision. ``reviewer`` must be the *authenticated* user; the patch row is locked
+    (SELECT ... FOR UPDATE) so two concurrent decisions cannot both succeed."""
+    if not has_role(reviewer, "reviewer"):
+        raise ApprovalForbidden("only active reviewers or admins can decide on patches")
+    patch = session.scalar(select(Patch).where(Patch.id == patch_id).with_for_update())
     if patch is None:
         raise ApprovalError("patch not found")
     if decision not in ("approved", "declined"):
@@ -58,12 +69,16 @@ def decide(session: Session, repo: Path, patch_id: int, decision: str, reviewer:
     if patch.status in ("approved", "declined"):
         raise ApprovalError(f"patch already {patch.status}")
     if decision == "approved":
-        patch.staging_branch = promote_to_staging(repo, patch, reviewer)
+        patch.staging_branch = promote_to_staging(repo, patch, reviewer.username)
         inc = session.get(Incident, patch.incident_id)
         if inc is not None:
             inc.status = "resolved"
             inc.resolved_at = datetime.now(UTC)
     patch.status = decision
-    session.add(Approval(patch_id=patch.id, decision=decision, reviewer=reviewer, comment=comment))
+    session.add(Approval(patch_id=patch.id, decision=decision, reviewer=reviewer.username,
+                         reviewer_user_id=reviewer.id, comment=comment))
+    audit(session, reviewer, f"patch.{decision}", "patch", patch.id,
+          {"incident_id": patch.incident_id, "staging_branch": patch.staging_branch, "comment": comment,
+           "diff_sha256": hashlib.sha256(patch.diff.encode()).hexdigest()})
     session.commit()
     return patch

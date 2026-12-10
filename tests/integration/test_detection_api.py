@@ -41,19 +41,20 @@ def test_detect_opens_incident_and_localizes(db, episode):
     assert episode.root_name in ranks["graph_deepest_anomalous"][:3]
 
 
-def test_api_endpoints(db, episode):
+def test_api_endpoints(db, episode, auth):
     detect(db)
     db.commit()
     from services.api.main import app
 
     c = TestClient(app)
+    h = auth["viewer"]
     assert c.get("/api/health").json()["status"] == "ok"
-    incs = c.get("/api/incidents").json()
+    incs = c.get("/api/incidents", headers=h).json()
     assert incs
-    detail = c.get(f"/api/incidents/{incs[0]['id']}").json()
+    detail = c.get(f"/api/incidents/{incs[0]['id']}", headers=h).json()
     assert detail["localization"] and detail["series"]
-    graph = c.get(f"/api/graph?incident_id={incs[0]['id']}").json()
+    graph = c.get(f"/api/graph?incident_id={incs[0]['id']}", headers=h).json()
     assert len(graph["nodes"]) == 9
-    assert c.get("/api/incidents/99999").status_code == 404
-    assert c.post("/api/patches/99999/approve", json={"reviewer": "me"}).status_code == 409
+    assert c.get("/api/incidents/99999", headers=h).status_code == 404
+    assert c.post("/api/patches/99999/approve", json={}, headers=auth["reviewer"]).status_code == 404
     assert "rcp_api_requests_total" in c.get("/metrics").text

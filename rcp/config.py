@@ -59,6 +59,10 @@ class Settings(BaseSettings):
 
     # --- API -----------------------------------------------------------------------------------
     api_cors_origins: list[str] = ["http://localhost:5173", "http://localhost:8080"]
+    auth_token_ttl_minutes: int = 480
+    auth_cookie_name: str = "rcp_session"
+    # Secure cookies are sent only over HTTPS (browsers also accept them on http://localhost).
+    auth_cookie_secure: bool = True
     log_level: str = "INFO"
 
 

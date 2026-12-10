@@ -11,12 +11,12 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 from sse_starlette.sse import EventSourceResponse
@@ -27,6 +27,7 @@ from rcp.logging import configure_logging, get_logger
 from rcp.models import (
     Anomaly,
     Approval,
+    AuditEvent,
     Dependency,
     Deployment,
     FaultInjection,
@@ -39,19 +40,33 @@ from rcp.models import (
     Service,
     ServiceWindow,
     Span,
+    User,
+)
+from rcp.security import (
+    AuthError,
+    audit,
+    authenticate,
+    create_user,
+    issue_token,
+    revoke_token,
+    revoke_user_tokens,
+    verify_audit_chain,
 )
 from services.api import serializers as ser
+from services.api.auth import Principal, current_principal, current_user, require_role
 from services.api.deps import executor, get_db
 from services.investigation.agent import run_investigation, start_investigation
-from services.verification.approval import ApprovalError, decide
+from services.verification.approval import ApprovalError, ApprovalForbidden, decide
 from services.verification.sandbox import SandboxUnavailable, select_backend
 from services.verification.verifier import verify
 
 configure_logging(get_settings().log_level)
 log = get_logger("rcp.api")
 app = FastAPI(title="Software Failure Intelligence API", version="0.1.0")
-app.add_middleware(CORSMiddleware, allow_origins=get_settings().api_cors_origins, allow_methods=["*"],
-                   allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=get_settings().api_cors_origins, allow_credentials=True,
+                   allow_methods=["GET", "POST", "PATCH"], allow_headers=["Authorization", "Content-Type", "X-RCP-CSRF"])
+# every /api route except /api/health and /api/auth/login requires an authenticated user
+api = APIRouter(dependencies=[Depends(current_user)])
 
 HTTP_REQUESTS = Counter("rcp_api_requests_total", "API requests", ["route", "status"])
 HTTP_LATENCY = Histogram("rcp_api_request_seconds", "API latency", ["route"])
@@ -85,6 +100,116 @@ def health(db: Session = Depends(get_db)) -> dict[str, Any]:
     return {"status": "ok", "llm_provider": s.llm_provider, "sandbox": sandbox}
 
 
+# ----------------------------------------------------------------------------- auth --
+class LoginBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    username: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=1, max_length=256)
+    mode: str = Field("cookie", pattern="^(cookie|token)$")
+
+
+def _user_out(u: User) -> dict[str, Any]:
+    return {"id": u.id, "username": u.username, "role": u.role, "is_active": u.is_active,
+            "created_at": u.created_at, "last_login_at": u.last_login_at}
+
+
+@app.post("/api/auth/login")
+def login(body: LoginBody, response: Response, db: Session = Depends(get_db)) -> dict[str, Any]:
+    s = get_settings()
+    try:
+        user = authenticate(db, body.username, body.password)
+    except AuthError:
+        db.commit()  # persist the failed-attempt counter and the audit event
+        raise HTTPException(401, "invalid credentials") from None
+    ttl = timedelta(minutes=s.auth_token_ttl_minutes)
+    token, row = issue_token(db, user, ttl, label=body.mode)
+    audit(db, user, "auth.login", "user", user.id, {"mode": body.mode, "token_id": row.id})
+    db.commit()
+    out: dict[str, Any] = {"user": _user_out(user), "expires_at": row.expires_at}
+    if body.mode == "cookie":
+        response.set_cookie(s.auth_cookie_name, token, max_age=int(ttl.total_seconds()), httponly=True,
+                            secure=s.auth_cookie_secure, samesite="strict", path="/")
+    else:
+        out["token"] = token
+    return out
+
+
+@app.post("/api/auth/logout")
+def logout(response: Response, principal: Principal = Depends(current_principal),
+           db: Session = Depends(get_db)) -> dict[str, str]:
+    revoke_token(db, principal.token)
+    audit(db, principal.user, "auth.logout", "user", principal.user.id)
+    db.commit()
+    response.delete_cookie(get_settings().auth_cookie_name, path="/")
+    return {"status": "logged_out"}
+
+
+@app.get("/api/auth/me")
+def me(user: User = Depends(current_user)) -> dict[str, Any]:
+    return _user_out(user)
+
+
+class NewUser(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    username: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=12, max_length=256)
+    role: str = Field(pattern="^(viewer|reviewer|admin)$")
+
+
+class UserUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    role: str | None = Field(None, pattern="^(viewer|reviewer|admin)$")
+    is_active: bool | None = None
+
+
+@app.get("/api/users")
+def list_users(_: User = Depends(require_role("admin")), db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    return [_user_out(u) for u in db.scalars(select(User).order_by(User.id))]
+
+
+@app.post("/api/users", status_code=201)
+def add_user(body: NewUser, admin: User = Depends(require_role("admin")), db: Session = Depends(get_db)):
+    try:
+        u = create_user(db, body.username, body.password, body.role, actor=admin)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    db.commit()
+    return _user_out(u)
+
+
+@app.patch("/api/users/{user_id}")
+def update_user(user_id: int, body: UserUpdate, admin: User = Depends(require_role("admin")),
+                db: Session = Depends(get_db)):
+    u = db.get(User, user_id)
+    if u is None:
+        raise HTTPException(404, "user not found")
+    if u.id == admin.id and (body.is_active is False or (body.role and body.role != "admin")):
+        raise HTTPException(409, "admins cannot demote or deactivate themselves")
+    changes = body.model_dump(exclude_none=True)
+    for k, v in changes.items():
+        setattr(u, k, v)
+    revoked = revoke_user_tokens(db, u.id) if changes else 0  # role changes take effect immediately
+    audit(db, admin, "user.updated", "user", u.id, {**changes, "tokens_revoked": revoked})
+    db.commit()
+    return _user_out(u)
+
+
+@app.get("/api/audit")
+def audit_log(limit: int = Query(200, le=1000), action: str | None = None,
+              _: User = Depends(require_role("admin")), db: Session = Depends(get_db)):
+    q = select(AuditEvent).order_by(AuditEvent.id.desc()).limit(limit)
+    if action:
+        q = q.where(AuditEvent.action == action)
+    return [{"id": e.id, "ts": e.ts, "actor": e.actor_username, "action": e.action, "target_type": e.target_type,
+             "target_id": e.target_id, "details": e.details, "hash": e.hash} for e in db.scalars(q)]
+
+
+@app.get("/api/audit/verify")
+def audit_verify(_: User = Depends(require_role("admin")), db: Session = Depends(get_db)):
+    r = verify_audit_chain(db)
+    return {"ok": r.ok, "events": r.events, "first_bad_id": r.first_bad_id, "problem": r.problem}
+
+
 # ------------------------------------------------------------------------- overview --
 def _load_results() -> dict[str, Any]:
     out: dict[str, Any] = {}
@@ -98,7 +223,7 @@ def _load_results() -> dict[str, Any]:
     return out
 
 
-@app.get("/api/overview")
+@api.get("/api/overview")
 def overview(db: Session = Depends(get_db)) -> dict[str, Any]:
     incidents = db.scalars(select(Incident).order_by(Incident.started_at.desc())).all()
     invs = db.scalars(select(Investigation)).all()
@@ -155,7 +280,7 @@ def overview(db: Session = Depends(get_db)) -> dict[str, Any]:
 
 
 # ------------------------------------------------------------------------ incidents --
-@app.get("/api/incidents")
+@api.get("/api/incidents")
 def list_incidents(status: str | None = None, db: Session = Depends(get_db)) -> list[dict[str, Any]]:
     q = select(Incident).order_by(Incident.started_at.desc())
     if status:
@@ -163,7 +288,7 @@ def list_incidents(status: str | None = None, db: Session = Depends(get_db)) -> 
     return [ser.incident_brief(i) for i in db.scalars(q)]
 
 
-@app.get("/api/incidents/{incident_id}")
+@api.get("/api/incidents/{incident_id}")
 def get_incident(incident_id: int, db: Session = Depends(get_db)) -> dict[str, Any]:
     inc = db.get(Incident, incident_id)
     if inc is None:
@@ -199,7 +324,7 @@ def get_incident(incident_id: int, db: Session = Depends(get_db)) -> dict[str, A
             if label else None}
 
 
-@app.get("/api/incidents/{incident_id}/logs")
+@api.get("/api/incidents/{incident_id}/logs")
 def incident_logs(incident_id: int, service: str | None = None, level: str | None = None,
                   q: str | None = None, limit: int = Query(100, le=500), db: Session = Depends(get_db)):
     inc = db.get(Incident, incident_id)
@@ -218,7 +343,7 @@ def incident_logs(incident_id: int, service: str | None = None, level: str | Non
              "message": r.message, "trace_id": r.trace_id, "exception": r.exception} for r in rows]
 
 
-@app.get("/api/logs/{log_id}")
+@api.get("/api/logs/{log_id}")
 def get_log(log_id: int, db: Session = Depends(get_db)):
     r = db.get(LogRecord, log_id)
     if r is None:
@@ -227,7 +352,7 @@ def get_log(log_id: int, db: Session = Depends(get_db)):
             "trace_id": r.trace_id, "span_id": r.span_id, "exception": r.exception, "attributes": r.attributes}
 
 
-@app.get("/api/traces/{trace_id}")
+@api.get("/api/traces/{trace_id}")
 def get_trace(trace_id: str, db: Session = Depends(get_db)):
     spans = db.scalars(select(Span).where(Span.trace_id == trace_id).order_by(Span.start_time)).all()
     if not spans:
@@ -242,7 +367,7 @@ def get_trace(trace_id: str, db: Session = Depends(get_db)):
 
 
 # ---------------------------------------------------------------------------- graph --
-@app.get("/api/graph")
+@api.get("/api/graph")
 def service_graph(incident_id: int | None = None, db: Session = Depends(get_db)) -> dict[str, Any]:
     services = db.scalars(select(Service)).all()
     deps = db.scalars(select(Dependency)).all()
@@ -258,17 +383,17 @@ def service_graph(incident_id: int | None = None, db: Session = Depends(get_db))
     edge_err: dict[tuple[str, str], dict] = {}
     if inc:
         lo, hi = inc.started_at, inc.started_at + timedelta(minutes=2)
-        for svc, req, err, p95 in db.execute(
+        for row in db.execute(
                 select(ServiceWindow.service, func.sum(ServiceWindow.request_count), func.sum(ServiceWindow.error_count),
                        func.avg(ServiceWindow.latency_p95_ms)).where(ServiceWindow.window_start.between(lo, hi))
                 .group_by(ServiceWindow.service)):
-            health[svc] = {"error_rate": (err or 0) / max(1, req or 0), "p95_ms": float(p95 or 0),
-                           "requests": int(req or 0)}
-        for src, dst, n, nerr in db.execute(
+            svc, req, err, p95 = str(row[0]), int(row[1] or 0), int(row[2] or 0), float(row[3] or 0)
+            health[svc] = {"error_rate": err / max(1, req), "p95_ms": p95, "requests": req}
+        for row in db.execute(
                 select(Span.service, Span.peer_service, func.count(),
                        func.sum(case((Span.status_code == "ERROR", 1), else_=0)))
                 .where(Span.kind == "CLIENT", Span.start_time.between(lo, hi)).group_by(Span.service, Span.peer_service)):
-            edge_err[(src, dst)] = {"calls": int(n), "errors": int(nerr or 0)}
+            edge_err[(str(row[0]), str(row[1]))] = {"calls": int(row[2]), "errors": int(row[3] or 0)}
     return {
         "incident_id": inc.id if inc else None,
         "nodes": [{"id": s.name, "kind": s.kind, "fault_probability": probs.get(s.name),
@@ -287,8 +412,9 @@ def _run_bg(inv_id: int) -> None:
         INVESTIGATIONS.labels("failed").inc()
 
 
-@app.post("/api/incidents/{incident_id}/investigate", status_code=202)
-def investigate(incident_id: int, db: Session = Depends(get_db)) -> dict[str, Any]:
+@api.post("/api/incidents/{incident_id}/investigate", status_code=202)
+def investigate(incident_id: int, user: User = Depends(require_role("reviewer")),
+                db: Session = Depends(get_db)) -> dict[str, Any]:
     if db.get(Incident, incident_id) is None:
         raise HTTPException(404, "incident not found")
     running = db.scalars(select(Investigation).where(Investigation.incident_id == incident_id,
@@ -296,17 +422,19 @@ def investigate(incident_id: int, db: Session = Depends(get_db)) -> dict[str, An
     if running:
         return {"investigation_id": running.id, "status": running.status}
     inv = start_investigation(db, incident_id)
+    audit(db, user, "investigation.requested", "incident", incident_id, {"investigation_id": inv.id})
+    db.commit()
     executor.submit(_run_bg, inv.id)
     return {"investigation_id": inv.id, "status": "queued"}
 
 
-@app.get("/api/investigations")
+@api.get("/api/investigations")
 def list_investigations(db: Session = Depends(get_db)):
     return [ser.investigation(i, with_steps=False)
             for i in db.scalars(select(Investigation).order_by(Investigation.id.desc()))]
 
 
-@app.get("/api/investigations/{inv_id}")
+@api.get("/api/investigations/{inv_id}")
 def get_investigation(inv_id: int, db: Session = Depends(get_db)):
     inv = db.get(Investigation, inv_id)
     if inv is None:
@@ -315,7 +443,7 @@ def get_investigation(inv_id: int, db: Session = Depends(get_db)):
     return {**ser.investigation(inv), "patches": [ser.patch(p) for p in patches]}
 
 
-@app.get("/api/investigations/{inv_id}/events")
+@api.get("/api/investigations/{inv_id}/events")
 async def investigation_events(inv_id: int, request: Request):
     """Server-sent events: one event per investigation step, then a final 'done' event."""
 
@@ -342,31 +470,36 @@ async def investigation_events(inv_id: int, request: Request):
 
 # -------------------------------------------------------------------------- patches --
 class Decision(BaseModel):
-    reviewer: str = Field(min_length=1, max_length=128)
-    comment: str | None = None
+    """The reviewer is the authenticated caller. A ``reviewer`` field in the body is rejected (422)
+    rather than ignored, so clients relying on the old spoofable field fail loudly."""
+
+    model_config = ConfigDict(extra="forbid")
+    comment: str | None = Field(None, max_length=2000)
 
 
-@app.get("/api/patches")
+@api.get("/api/patches")
 def list_patches(db: Session = Depends(get_db)):
     return [ser.patch(p) for p in db.scalars(select(Patch).order_by(Patch.id.desc()))]
 
 
-@app.get("/api/patches/{patch_id}")
+@api.get("/api/patches/{patch_id}")
 def get_patch(patch_id: int, db: Session = Depends(get_db)):
     p = db.get(Patch, patch_id)
     if p is None:
         raise HTTPException(404, "patch not found")
     approvals = db.scalars(select(Approval).where(Approval.patch_id == patch_id)).all()
     return {**ser.patch(p, with_log=True), "approvals": [
-        {"decision": a.decision, "reviewer": a.reviewer, "comment": a.comment, "created_at": a.created_at}
-        for a in approvals]}
+        {"decision": a.decision, "reviewer": a.reviewer, "reviewer_user_id": a.reviewer_user_id,
+         "comment": a.comment, "created_at": a.created_at} for a in approvals]}
 
 
-@app.post("/api/patches/{patch_id}/verify", status_code=202)
-def reverify(patch_id: int, db: Session = Depends(get_db)):
+@api.post("/api/patches/{patch_id}/verify", status_code=202)
+def reverify(patch_id: int, user: User = Depends(require_role("reviewer")), db: Session = Depends(get_db)):
     p = db.get(Patch, patch_id)
     if p is None:
         raise HTTPException(404, "patch not found")
+    audit(db, user, "patch.reverify_requested", "patch", patch_id)
+    db.commit()
 
     def job() -> None:
         from rcp.models import VerificationRun
@@ -385,26 +518,34 @@ def reverify(patch_id: int, db: Session = Depends(get_db)):
     return {"status": "queued"}
 
 
-@app.post("/api/patches/{patch_id}/approve")
-def approve(patch_id: int, body: Decision, db: Session = Depends(get_db)):
+@api.post("/api/patches/{patch_id}/approve")
+def approve(patch_id: int, body: Decision, user: User = Depends(require_role("reviewer")),
+            db: Session = Depends(get_db)):
     try:
-        p = decide(db, get_settings().target_repo, patch_id, "approved", body.reviewer, body.comment)
+        p = decide(db, get_settings().target_repo, patch_id, "approved", user, body.comment)
+    except ApprovalForbidden as exc:
+        raise HTTPException(403, str(exc)) from exc
     except ApprovalError as exc:
-        raise HTTPException(409, str(exc)) from exc
+        db.rollback()
+        raise HTTPException(409 if "not found" not in str(exc) else 404, str(exc)) from exc
     return ser.patch(p)
 
 
-@app.post("/api/patches/{patch_id}/decline")
-def decline(patch_id: int, body: Decision, db: Session = Depends(get_db)):
+@api.post("/api/patches/{patch_id}/decline")
+def decline(patch_id: int, body: Decision, user: User = Depends(require_role("reviewer")),
+            db: Session = Depends(get_db)):
     try:
-        p = decide(db, get_settings().target_repo, patch_id, "declined", body.reviewer, body.comment)
+        p = decide(db, get_settings().target_repo, patch_id, "declined", user, body.comment)
+    except ApprovalForbidden as exc:
+        raise HTTPException(403, str(exc)) from exc
     except ApprovalError as exc:
-        raise HTTPException(409, str(exc)) from exc
+        db.rollback()
+        raise HTTPException(409 if "not found" not in str(exc) else 404, str(exc)) from exc
     return ser.patch(p)
 
 
 # ----------------------------------------------------------------------- evaluation --
-@app.get("/api/evaluation")
+@api.get("/api/evaluation")
 def evaluation() -> dict[str, Any]:
     results = _load_results()
     if not results:
@@ -412,10 +553,12 @@ def evaluation() -> dict[str, Any]:
     return results
 
 
-@app.get("/api/services")
+@api.get("/api/services")
 def list_services(db: Session = Depends(get_db)):
     return [{"name": s.name, "kind": s.kind, "source_path": s.source_path} for s in db.scalars(select(Service))]
 
+
+app.include_router(api)
 
 # --------------------------------------------------------------- dashboard (static) --
 DIST = REPO_ROOT / "dashboard" / "dist"

@@ -29,6 +29,18 @@ def main(argv: list[str] | None = None) -> None:
     models_sub = models.add_subparsers(dest="models_cmd", required=True)
     mv = models_sub.add_parser("verify", help="check checksums and library compatibility of every artifact")
     mv.add_argument("--dir", type=Path, default=None)
+    users = sub.add_parser("users", help="manage platform accounts (no default accounts exist)")
+    users_sub = users.add_subparsers(dest="users_cmd", required=True)
+    uc = users_sub.add_parser("create", help="create an account; password is read from stdin or prompted")
+    uc.add_argument("username")
+    uc.add_argument("--role", choices=["viewer", "reviewer", "admin"], required=True)
+    uc.add_argument("--password-stdin", action="store_true", help="read the password from stdin")
+    users_sub.add_parser("list", help="list accounts")
+    ur = users_sub.add_parser("revoke-tokens", help="revoke every active token of a user")
+    ur.add_argument("username")
+    aud = sub.add_parser("audit", help="audit log utilities")
+    aud_sub = aud.add_subparsers(dest="audit_cmd", required=True)
+    aud_sub.add_parser("verify", help="verify the audit hash chain (exit 1 if tampered)")
     args = ap.parse_args(argv)
     configure_logging(get_settings().log_level)
 
@@ -56,6 +68,17 @@ def main(argv: list[str] | None = None) -> None:
         from services.orchestrator import investigate
 
         print(json.dumps({"investigation_id": investigate(args.incident_id)}))
+    elif args.cmd == "users":
+        _users(args)
+    elif args.cmd == "audit":
+        from rcp.db import session_scope
+        from rcp.security import verify_audit_chain
+
+        with session_scope() as session:
+            r = verify_audit_chain(session)
+        print(json.dumps(r.__dict__, indent=2))
+        if not r.ok:
+            raise SystemExit(1)
     elif args.cmd == "models":
         from ml.artifacts import library_versions, verify_directory
         from services.detection.models import artifact_dir
@@ -66,6 +89,41 @@ def main(argv: list[str] | None = None) -> None:
                          indent=2))
         if not status or any(v != "ok" for v in status.values()):
             raise SystemExit(1)
+
+
+def _users(args: argparse.Namespace) -> None:
+    import getpass
+    import sys
+
+    from sqlalchemy import select
+
+    from rcp.db import session_scope
+    from rcp.models import User
+    from rcp.security import audit, create_user, revoke_user_tokens
+
+    with session_scope() as s:
+        if args.users_cmd == "create":
+            if args.password_stdin:
+                password = sys.stdin.readline().rstrip("\n")
+            else:
+                password = getpass.getpass("password: ")
+                if getpass.getpass("repeat: ") != password:
+                    raise SystemExit("passwords do not match")
+            try:
+                u = create_user(s, args.username, password, args.role)
+            except ValueError as exc:
+                raise SystemExit(str(exc)) from exc
+            print(json.dumps({"id": u.id, "username": u.username, "role": u.role}))
+        elif args.users_cmd == "list":
+            for u in s.scalars(select(User).order_by(User.id)):
+                print(f"{u.id:4d} {u.username:24s} {u.role:9s} {'active' if u.is_active else 'disabled'}")
+        elif args.users_cmd == "revoke-tokens":
+            target = s.scalar(select(User).where(User.username == args.username))
+            if target is None:
+                raise SystemExit("no such user")
+            n = revoke_user_tokens(s, target.id)
+            audit(s, None, "user.tokens_revoked", "user", target.id, {"count": n, "via": "cli"})
+            print(json.dumps({"revoked": n}))
 
 
 if __name__ == "__main__":

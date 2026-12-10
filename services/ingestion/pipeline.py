@@ -190,9 +190,23 @@ def ingest_run(session: Session, telemetry_dir: Path, repo: Path, window_seconds
     return report
 
 
-def wipe_evidence(session: Session) -> None:
-    """Remove all telemetry/evidence (used by the demo to start from a clean slate)."""
-    from rcp.db import Base
+# Never purged: accounts, credentials and the audit trail outlive any demo reset.
+PRESERVED_TABLES = frozenset({"users", "api_tokens", "audit_events"})
 
+
+def wipe_evidence(session: Session, actor: str = "system") -> None:
+    """Remove all telemetry, incidents and investigation artifacts (demo reset). Accounts and the audit
+    log are kept, and the purge itself is recorded in the audit log."""
+    from sqlalchemy import text
+
+    from rcp.db import Base
+    from rcp.security import audit
+
+    if session.get_bind().dialect.name == "postgresql":
+        session.execute(text("SET LOCAL rcp.allow_purge = 'on'"))  # see migration 82ba7bf04487
+    purged = []
     for table in reversed(Base.metadata.sorted_tables):
-        session.execute(delete(table))
+        if table.name not in PRESERVED_TABLES:
+            session.execute(delete(table))
+            purged.append(table.name)
+    audit(session, None, "evidence.purged", None, None, {"tables": purged, "by": actor})
