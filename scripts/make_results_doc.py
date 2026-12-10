@@ -232,7 +232,14 @@ def main() -> None:
     if live:
         sm = live["summary"]
         out += [
-            "## 5. Live system (real services, real injected faults)",
+            "## 5. Live smoke benchmark (real services, real injected faults)",
+            "",
+            "> **What produced these numbers.** Every investigation below was run by the deterministic **rule-based "
+            "offline investigator** (`RCP_LLM_PROVIDER=offline`, the default), not by an LLM. Its log-matching rules "
+            "were written alongside these 8 scenarios, so this table demonstrates the pipeline end to end; it is "
+            "**not** evidence of generalization. Every verified fix is a **revert** of the injected commit "
+            "(the offline patcher can only revert). No LLM run is recorded in this repository. The broader "
+            "114-incident evaluation is in [AGENT_EVALUATION.md](AGENT_EVALUATION.md).",
             "",
             f"{sm['runs']} runs ({live['config']['repeats']} per scenario), {live['config']['baseline']:.0f} s baseline + "
             f"{live['config']['fault']:.0f} s fault at {live['config']['rps']:.0f} req/s. Models were trained only on "
@@ -256,8 +263,10 @@ def main() -> None:
             f"- GraphSAGE Top-1 {sm['graphsage_top1'] * 100:.1f}%, Top-3 {sm['graphsage_top3'] * 100:.1f}% "
             f"(deepest-anomalous heuristic: {sm['deepest_anomalous_top1'] * 100:.1f}% / {sm['deepest_anomalous_top3'] * 100:.1f}%); "
             "undetected runs count as misses.",
-            f"- Agent identified the true origin in {sm['agent_correct']}/{sm['investigated']} investigations.",
-            f"- Code/config faults with a sandbox-verified fix: {sm['code_faults_with_verified_fix']}/{sm['code_faults']}; "
+            f"- Offline rule-based investigator identified the true origin in {sm['agent_correct']}/{sm['investigated']} "
+            "investigations.",
+            f"- Code/config faults with a sandbox-verified fix: {sm['code_faults_with_verified_fix']}/{sm['code_faults']} "
+            f"(2 scenarios x 2 repeats; all are reverts of the bad commit); "
             f"{sm['patches_verified']} of {sm['patches_proposed']} candidate patches passed verification.",
             f"- Investigation latency (agent + sandbox): mean {sm['mean_investigation_seconds']:.1f} s, "
             f"max {sm['max_investigation_seconds']:.1f} s (target < 15 min). This excludes the capture window and "
