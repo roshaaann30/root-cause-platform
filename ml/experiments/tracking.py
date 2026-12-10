@@ -10,6 +10,10 @@ from typing import Any
 
 from rcp.config import REPO_ROOT
 
+# experiments must not phone home (and must work offline / behind an egress allowlist)
+os.environ.setdefault("MLFLOW_DISABLE_TELEMETRY", "true")
+os.environ.setdefault("DO_NOT_TRACK", "true")
+
 
 class Tracker:
     def __init__(self, experiment: str) -> None:

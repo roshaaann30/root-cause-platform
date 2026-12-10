@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import pickle
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -13,6 +14,7 @@ from torch_geometric.data import Data
 from torch_geometric.loader import DataLoader
 from torch_geometric.utils import softmax
 
+from ml.artifacts import RETRAIN_HINT, ModelCompatibilityError, verify_artifact, write_metadata
 from ml.features import FEATURE_NAMES
 from ml.gnn.models import build_model, graph_nll
 
@@ -85,22 +87,34 @@ class Ranker:
         return softmax(logits, torch.zeros(d.num_nodes, dtype=torch.long)).numpy()
 
     def save(self, path: Path) -> None:
+        """Tensors and plain Python containers only, so loading works with ``weights_only=True``."""
         path.parent.mkdir(parents=True, exist_ok=True)
-        torch.save({"state": self.model.state_dict(), "cfg": asdict(self.cfg),
-                    "scaler_mean": self.scaler.mean, "scaler_std": self.scaler.std,
-                    "feature_names": FEATURE_NAMES}, path)
+        cfg = asdict(self.cfg)
+        cfg["directions"] = list(cfg["directions"])
+        torch.save({"state": self.model.state_dict(), "cfg": cfg,
+                    "scaler_mean": torch.from_numpy(np.asarray(self.scaler.mean, dtype=np.float64)),
+                    "scaler_std": torch.from_numpy(np.asarray(self.scaler.std, dtype=np.float64)),
+                    "feature_names": list(FEATURE_NAMES)}, path)
+        write_metadata(path, "torch-state", {"model": self.cfg.model, "feature_names": list(FEATURE_NAMES)})
 
     @classmethod
-    def load(cls, path: Path) -> Ranker:
-        blob = torch.load(path, weights_only=False)
+    def load(cls, path: Path, *, verify: bool = True) -> Ranker:
+        """Load a ranker. ``verify`` checks checksum + library compatibility first (always on in the
+        platform; tests of the save/load round trip may disable it)."""
+        if verify:
+            verify_artifact(path, feature_names=list(FEATURE_NAMES))
+        try:
+            blob = torch.load(path, weights_only=True, map_location="cpu")
+        except pickle.UnpicklingError as exc:  # legacy files that pickled numpy arrays
+            raise ModelCompatibilityError(f"{path.name}: legacy (unsafe) serialization format; {RETRAIN_HINT}") from exc
         cfg_d: dict[str, Any] = dict(blob["cfg"])
         cfg_d["directions"] = tuple(cfg_d["directions"])
         cfg = TrainConfig(**cfg_d)
-        if blob["feature_names"] != FEATURE_NAMES:
-            raise ValueError("feature schema changed since this model was trained; retrain")
+        if list(blob["feature_names"]) != list(FEATURE_NAMES):
+            raise ModelCompatibilityError("feature schema changed since this model was trained; " + RETRAIN_HINT)
         model = _make(cfg)
         model.load_state_dict(blob["state"])
-        return cls(cfg, model, Scaler(blob["scaler_mean"], blob["scaler_std"]))
+        return cls(cfg, model, Scaler(blob["scaler_mean"].numpy(), blob["scaler_std"].numpy()))
 
 
 def _make(cfg: TrainConfig) -> torch.nn.Module:

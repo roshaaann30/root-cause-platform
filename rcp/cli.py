@@ -25,6 +25,10 @@ def main(argv: list[str] | None = None) -> None:
     ing.add_argument("--keep", action="store_true", help="do not wipe existing evidence first")
     inv = sub.add_parser("investigate", help="run the investigation agent on an incident")
     inv.add_argument("incident_id", type=int)
+    models = sub.add_parser("models", help="model artifact utilities")
+    models_sub = models.add_subparsers(dest="models_cmd", required=True)
+    mv = models_sub.add_parser("verify", help="check checksums and library compatibility of every artifact")
+    mv.add_argument("--dir", type=Path, default=None)
     args = ap.parse_args(argv)
     configure_logging(get_settings().log_level)
 
@@ -52,6 +56,16 @@ def main(argv: list[str] | None = None) -> None:
         from services.orchestrator import investigate
 
         print(json.dumps({"investigation_id": investigate(args.incident_id)}))
+    elif args.cmd == "models":
+        from ml.artifacts import library_versions, verify_directory
+        from services.detection.models import artifact_dir
+
+        directory = args.dir or artifact_dir()
+        status = verify_directory(directory) if directory.exists() else {}
+        print(json.dumps({"directory": str(directory), "installed": library_versions(), "artifacts": status},
+                         indent=2))
+        if not status or any(v != "ok" for v in status.values()):
+            raise SystemExit(1)
 
 
 if __name__ == "__main__":

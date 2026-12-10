@@ -13,6 +13,7 @@ from ml.baselines.detectors import (
     LatencyDetector,
     ZScoreDetector,
 )
+from ml.artifacts import verify_artifact
 from rcp.config import get_settings
 from rcp.logging import get_logger
 
@@ -31,8 +32,11 @@ def artifact_dir() -> Path:
 def load_detectors() -> dict[str, Detector]:
     path = artifact_dir() / "detectors.pkl"
     if path.exists():
+        # integrity (sha256) and scikit-learn version are checked *before* unpickling; any problem
+        # raises ModelIntegrityError / ModelCompatibilityError instead of loading a broken model
+        verify_artifact(path)
         with path.open("rb") as fh:
-            return pickle.load(fh)
+            return pickle.load(fh)  # noqa: S301 - checksum-verified artifact produced by this repo
     log.warning("no calibrated detectors found; using uncalibrated defaults (run `make experiments`)")
     return {d.name: d for d in (ZScoreDetector(threshold=6.0, min_consecutive=2), LatencyDetector(),
                                 ErrorRateDetector())}

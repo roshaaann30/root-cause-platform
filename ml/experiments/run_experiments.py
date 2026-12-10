@@ -23,6 +23,7 @@ from typing import Any
 
 import numpy as np
 
+from ml.artifacts import write_manifest, write_metadata
 from ml.baselines.detectors import (
     Detector,
     ErrorRateDetector,
@@ -297,10 +298,10 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     for name, ranker in trained.items():
         ranker.save(out_dir / f"{name}.pt")
-    with (out_dir / "isolation_forest_localizer.pkl").open("wb") as fh:
-        pickle.dump(iforest, fh)
-    with (out_dir / "detectors.pkl").open("wb") as fh:
-        pickle.dump(calibrated, fh)
+    for fname, obj in (("isolation_forest_localizer.pkl", iforest), ("detectors.pkl", calibrated)):
+        with (out_dir / fname).open("wb") as fh:
+            pickle.dump(obj, fh)
+        write_metadata(out_dir / fname, "sklearn-pickle", {"feature_names": FEATURE_NAMES})
     (out_dir / "detectors.json").write_text(json.dumps(
         {n: {"threshold": d.threshold, "min_consecutive": d.min_consecutive} for n, d in calibrated.items()}, indent=2))
 
@@ -323,6 +324,7 @@ def main() -> None:
     name = "summary_quick.json" if args.quick else "summary.json"
     (RESULTS / name).write_text(json.dumps(summary, indent=2))
     (RESULTS / name.replace("summary", "per_episode_ranks")).write_text(json.dumps(localization["per_episode"]))
+    write_manifest(out_dir)
     tracker.log_artifact(RESULTS / name)
     print(f"done in {time.time() - started:.0f}s -> {RESULTS / name}")
 

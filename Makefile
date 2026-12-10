@@ -4,9 +4,19 @@ PY ?= python3
 help:  ## list targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
 
-install:  ## install Python (with ML extras) and dashboard dependencies
-	$(PY) -m pip install -e ".[ml,dev]"
+install:  ## reproducible install from uv.lock (Python) and package-lock.json (dashboard)
+	uv sync --frozen --all-extras
 	cd dashboard && npm ci
+
+install-pip:  ## same pinned versions with plain pip (hash-checked)
+	$(PY) -m pip install --require-hashes -r requirements/platform-dev.txt
+	$(PY) -m pip install --no-deps -e .
+
+lock:  ## re-resolve dependencies (then commit uv.lock and requirements/*.txt)
+	uv lock
+	uv export --frozen --extra ml --no-emit-project -o requirements/platform.txt
+	uv export --frozen --all-extras --no-emit-project -o requirements/platform-dev.txt
+	uv pip compile requirements/shopapp.in -p 3.12 --generate-hashes -o requirements/shopapp.txt
 
 db:  ## apply database migrations
 	alembic upgrade head
@@ -15,6 +25,11 @@ experiments:  ## generate the labelled dataset, train + evaluate all models (~12
 	$(PY) -m ml.experiments.run_experiments
 	$(PY) -m ml.experiments.error_analysis
 	$(PY) scripts/make_results_doc.py
+
+models: experiments  ## alias: train every model into ml/experiments/artifacts
+
+models-quick:  ## train smoke-test models into ml/experiments/artifacts/quick (~1 min)
+	$(PY) -m ml.experiments.run_experiments --quick --skip-ablations
 
 experiments-quick:  ## tiny smoke version of the experiment suite (~30 s)
 	$(PY) -m ml.experiments.run_experiments --quick
@@ -56,4 +71,4 @@ sandbox-image:  ## build the docker image used by the Docker sandbox backend
 up:  ## full stack with Postgres, Prometheus, Grafana, OTel collector
 	docker compose up --build -d
 
-.PHONY: help install db experiments experiments-quick demo demo-serve live-benchmark dashboard serve dev-dashboard test test-e2e lint sandbox-image up
+.PHONY: help install install-pip lock models models-quick db experiments experiments-quick demo demo-serve live-benchmark dashboard serve dev-dashboard test test-e2e lint sandbox-image up

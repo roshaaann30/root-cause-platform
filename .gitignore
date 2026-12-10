@@ -13,4 +13,15 @@ data/labels/*.jsonl
 mlruns/
 dashboard/node_modules/
 dashboard/dist/
-ml/experiments/artifacts/quick/
+
+# Trained model binaries are build outputs: regenerate with `make models` / `make models-quick`.
+# Only the README is tracked; see docs/DEPLOYMENT.md#model-artifacts.
+ml/experiments/artifacts/*
+!ml/experiments/artifacts/README.md
+*.pt
+*.pkl
+.venv/
+.coverage
+coverage.xml
+dashboard/coverage/
+ml/experiments/results/*quick*

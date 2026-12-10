@@ -1,0 +1,12 @@
+# Runtime + test dependencies of the demo application (microservices/shopapp).
+# Used by the shopapp and sandbox images. Compile with:
+#   uv pip compile requirements/shopapp.in -p 3.12 --generate-hashes -o requirements/shopapp.txt
+fastapi<1
+uvicorn[standard]<1
+httpx<1
+psutil<8
+prometheus-client<1
+opentelemetry-sdk<2
+opentelemetry-exporter-otlp-proto-http<2
+pytest<10
+anyio<5
