@@ -33,6 +33,7 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -53,11 +54,12 @@ LOGS_PER_SVC_MIN = 40
 
 # ------------------------------------------------------------------------- sampling --
 class Sampler(threading.Thread):
-    def __init__(self, groups: dict[str, callable], period: float = 0.5) -> None:
+    def __init__(self, groups: dict[str, Callable[[], list[int]]], period: float = 0.5) -> None:
         super().__init__(daemon=True)
-        self.groups, self.period, self.samples = groups, period, []
+        self.groups, self.period = groups, period
+        self.samples: list[dict[str, Any]] = []
         self.stop = threading.Event()
-        self.extra: dict[str, callable] = {}
+        self.extra: dict[str, Callable[[], Any]] = {}
 
     def run(self) -> None:
         procs: dict[int, psutil.Process] = {}
@@ -450,12 +452,13 @@ def run_api(port: int, sampler: Sampler, inc_id: int, quick: bool) -> dict[str, 
     base = f"http://127.0.0.1:{port}"
     scale = 0.25 if quick else 1.0
     out: dict[str, Any] = {}
+    phases: dict[str, dict[str, Any]] = {
+        "normal": {"rate": 10, "concurrency": 50, "seconds": 30 * scale},
+        "sustained": {"rate": 30, "concurrency": 100, "seconds": 90 * scale},
+        "burst": {"rate": None, "concurrency": 64, "seconds": 15 * scale},
+    }
     try:
-        for name, kw in {
-            "normal": {"rate": 10, "concurrency": 50, "seconds": 30 * scale},
-            "sustained": {"rate": 30, "concurrency": 100, "seconds": 90 * scale},
-            "burst": {"rate": None, "concurrency": 64, "seconds": 15 * scale},
-        }.items():
+        for name, kw in phases.items():
             t0 = time.time()
             out[name] = asyncio.run(drive(base, tok, paths, **kw))
             out[name]["resources"] = summarize_samples(sampler.samples, t0, time.time())

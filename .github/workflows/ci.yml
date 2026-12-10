@@ -34,7 +34,7 @@ jobs:
       - name: lint
         run: uv run ruff check .
       - name: type check
-        run: uv run mypy rcp services ml
+        run: uv run mypy rcp services ml evaluation loadtest
 
   python-tests:
     runs-on: ubuntu-24.04

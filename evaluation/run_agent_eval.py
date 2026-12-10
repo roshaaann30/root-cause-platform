@@ -35,7 +35,7 @@ from services.orchestrator import ingest_and_detect, investigate, simulate
 
 # USD per million tokens (input, output). Edit to match the provider's current price list.
 PRICES = {"anthropic": (3.0, 15.0), "openai": (2.5, 10.0), "offline": (0.0, 0.0)}
-BASELINES = ("graphsage", "gat", "graph_deepest_anomalous", "graph_pagerank", "zscore_sum")
+BASELINES = ("mlp", "graphsage", "gat", "graph_deepest_anomalous", "graph_pagerank", "zscore_sum")
 
 
 def _files_ok(files: list[str], roots: list[str]) -> bool:
@@ -137,7 +137,7 @@ def _is_revert(repo: Path, base: str, diff: str) -> bool:
 
 
 # --------------------------------------------------------------------------- scoring --
-def wilson(k: int, n: int, z: float = 1.96) -> dict[str, float | int | None]:
+def wilson(k: int, n: int, z: float = 1.96) -> dict[str, Any]:
     if n == 0:
         return {"k": 0, "n": 0, "rate": None, "ci95": None}
     p = k / n
@@ -160,6 +160,8 @@ def boot_mean(xs: list[float], b: int = 2000, seed: int = 0) -> dict[str, Any]:
 
 
 def correct_remediation(r: dict[str, Any]) -> bool:
+    if r.get("investigation_status") != "completed":  # undetected or failed: nothing was remediated
+        return False
     exp = r["expected_remediation"]
     if exp in ("no_code_fix", "escalate"):
         return r.get("patches_proposed", 0) == 0
@@ -243,7 +245,9 @@ def summarize(runs: list[dict[str, Any]], provider: str) -> dict[str, Any]:
             "recall": wilson(len(det), n),
             "false_incidents_total": sum(r.get("false_incidents", 0) for r in runs),
             "runs_with_false_incident": wilson(sum(r.get("false_incidents", 0) > 0 for r in runs), n),
-            "delay_s": boot_mean([r["detection_delay_s"] for r in det]),
+            "delay_s": boot_mean(
+                [r["detection_delay_s"] for r in det if r.get("detection_delay_s") is not None]
+            ),
         },
         "1_root_cause_accuracy": methods,
         "2_diagnostic_precision": wilson(tp, pred),
