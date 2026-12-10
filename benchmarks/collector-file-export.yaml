@@ -1,0 +1,13 @@
+# OpenTelemetry Collector config for a benchmark cluster: receive OTLP from the app and write the file the
+# platform ingests (services/ingestion/otlp.py reads *.otlp.jsonl). Mount /telemetry on a volume shared with
+# the platform worker, then run `rcp ingest /telemetry`.
+receivers:
+  otlp:
+    protocols: { grpc: { endpoint: 0.0.0.0:4317 }, http: { endpoint: 0.0.0.0:4318 } }
+processors:
+  batch: {}
+exporters:
+  file: { path: /telemetry/collector.otlp.jsonl }
+service:
+  pipelines:
+    traces: { receivers: [otlp], processors: [batch], exporters: [file] }

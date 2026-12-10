@@ -1,0 +1,38 @@
+# Chaos Mesh (v2.8.x) faults for Train-Ticket v1.0.0 (namespace: train-ticket; upstream labels app=ts-*-service).
+# NOT EXECUTED here (Train-Ticket needs ~40 pods and well over the 7 GiB RAM of the build machine).
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata: { name: tt-order-delay, namespace: train-ticket, labels: { rcp.root-cause: ts-order-service, rcp.fault: latency } }
+spec:
+  action: delay
+  mode: all
+  selector: { namespaces: [train-ticket], labelSelectors: { app: ts-order-service } }
+  delay: { latency: "800ms" }
+  duration: "120s"
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata: { name: tt-travel-kill, namespace: train-ticket, labels: { rcp.root-cause: ts-travel-service, rcp.fault: error_burst } }
+spec:
+  action: pod-kill
+  mode: one
+  selector: { namespaces: [train-ticket], labelSelectors: { app: ts-travel-service } }
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: StressChaos
+metadata: { name: tt-seat-cpu, namespace: train-ticket, labels: { rcp.root-cause: ts-seat-service, rcp.fault: cpu_spike } }
+spec:
+  mode: all
+  selector: { namespaces: [train-ticket], labelSelectors: { app: ts-seat-service } }
+  stressors: { cpu: { workers: 2, load: 95 } }
+  duration: "120s"
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata: { name: tt-mongo-partition, namespace: train-ticket, labels: { rcp.root-cause: ts-order-mongo, rcp.fault: db_connection_failure } }
+spec:
+  action: partition
+  mode: all
+  direction: both
+  selector: { namespaces: [train-ticket], labelSelectors: { app: ts-order-mongo } }
+  duration: "120s"

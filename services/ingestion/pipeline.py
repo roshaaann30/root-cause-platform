@@ -103,12 +103,25 @@ def ingest_run(session: Session, telemetry_dir: Path, repo: Path, window_seconds
     # --- spans ------------------------------------------------------------------------------
     span_rows: list[dict[str, Any]] = []
     parent_of: dict[str, str | None] = {}
-    for path in sorted(telemetry_dir.glob("*.spans.jsonl")):
-        for raw in iter_jsonl(path):
+    from services.ingestion.otlp import iter_otlp_file
+
+    # native exporter files (*.spans.jsonl) and OTel Collector file-exporter output (*.otlp.jsonl, any
+    # OTel-instrumented app); a span seen in both is de-duplicated on insert
+    sources = [iter_jsonl(p) for p in sorted(telemetry_dir.glob("*.spans.jsonl"))]
+    sources += [iter_otlp_file(p) for p in sorted(telemetry_dir.glob("*.otlp.jsonl"))]
+    seen_ids: set[str] = set()
+    for source in sources:
+        for raw in source:
             parent_of[raw["span_id"]] = raw.get("parent_span_id")
             row = parse_span(raw)
-            if row:
+            if row and row["span_id"] not in seen_ids:
+                seen_ids.add(row["span_id"])
                 span_rows.append(row)
+    # services that only appear in telemetry (external apps without a services.json entry)
+    for name in sorted({r["service"] for r in span_rows} - existing - set(cfg["services"]) - databases):
+        session.add(Service(name=name, kind="service", source_path=None))
+        existing.add(name)
+    session.flush()
     # INTERNAL spans (framework internals) are not persisted: re-parent their children onto the
     # nearest persisted ancestor so trace trees stay connected.
     kept = {r["span_id"] for r in span_rows}

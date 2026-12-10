@@ -1,0 +1,10 @@
+{
+ "provider": "offline",
+ "model": null,
+ "baseline_s": 25,
+ "fault_s": 20,
+ "rps": 25,
+ "incidents": 114,
+ "git_commit": "ce1e97d0bf519f13bb05e5b24eec2a471e01020f",
+ "started_at": "2026-12-10T12:31:31Z"
+}

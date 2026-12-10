@@ -1,0 +1,60 @@
+# Chaos Mesh (v2.8.x) fault catalog for Online Boutique v0.10.7 (namespace: boutique, upstream labels app=<service>).
+# Each experiment = one labelled incident: root cause = the selected app, applied for 120 s after >= 5 min of
+# baseline traffic from the bundled loadgenerator. NOT EXECUTED in the environment that wrote this file
+# (no Kubernetes cluster, no registry access); see docs/BENCHMARKS.md.
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata: { name: ob-payment-delay, namespace: boutique, labels: { rcp.root-cause: paymentservice, rcp.fault: latency } }
+spec:
+  action: delay
+  mode: all
+  selector: { namespaces: [boutique], labelSelectors: { app: paymentservice } }
+  delay: { latency: "700ms", jitter: "100ms", correlation: "50" }
+  duration: "120s"
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata: { name: ob-currency-loss, namespace: boutique, labels: { rcp.root-cause: currencyservice, rcp.fault: error_burst } }
+spec:
+  action: loss
+  mode: all
+  selector: { namespaces: [boutique], labelSelectors: { app: currencyservice } }
+  loss: { loss: "40", correlation: "25" }
+  duration: "120s"
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: StressChaos
+metadata: { name: ob-recommendation-cpu, namespace: boutique, labels: { rcp.root-cause: recommendationservice, rcp.fault: cpu_spike } }
+spec:
+  mode: all
+  selector: { namespaces: [boutique], labelSelectors: { app: recommendationservice } }
+  stressors: { cpu: { workers: 2, load: 90 } }
+  duration: "120s"
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: StressChaos
+metadata: { name: ob-catalog-memory, namespace: boutique, labels: { rcp.root-cause: productcatalogservice, rcp.fault: memory_pressure } }
+spec:
+  mode: all
+  selector: { namespaces: [boutique], labelSelectors: { app: productcatalogservice } }
+  stressors: { memory: { workers: 1, size: "200MB" } }
+  duration: "120s"
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata: { name: ob-cart-redis-failure, namespace: boutique, labels: { rcp.root-cause: redis-cart, rcp.fault: db_connection_failure } }
+spec:
+  action: pod-failure
+  mode: all
+  selector: { namespaces: [boutique], labelSelectors: { app: redis-cart } }
+  duration: "120s"
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata: { name: ob-shipping-partition, namespace: boutique, labels: { rcp.root-cause: shippingservice, rcp.fault: dependency_timeout } }
+spec:
+  action: partition
+  mode: all
+  direction: both
+  selector: { namespaces: [boutique], labelSelectors: { app: shippingservice } }
+  duration: "120s"
