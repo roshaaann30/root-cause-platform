@@ -50,6 +50,12 @@ class Settings(BaseSettings):
     sandbox_memory_mb: int = 1536
     sandbox_cpu_seconds: int = 240
     sandbox_allow_weak_isolation: bool = False
+    sandbox_root: Path = Path("/var/tmp/rcp-sandbox")  # disposable workspaces; must be owned by the worker user
+    # Interpreter used to run the target repository's tests. Default: the platform's own interpreter.
+    # It is invoked by absolute path (never resolved through PATH) and validated before every run.
+    sandbox_python: Path | None = None
+    sandbox_required_modules: list[str] = ["pytest", "fastapi", "httpx", "anyio", "psutil", "prometheus_client",
+                                           "opentelemetry.sdk"]
 
     # --- API -----------------------------------------------------------------------------------
     api_cors_origins: list[str] = ["http://localhost:5173", "http://localhost:8080"]

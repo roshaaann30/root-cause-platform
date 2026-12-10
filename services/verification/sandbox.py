@@ -1,22 +1,35 @@
 """Isolated execution backends for untrusted (machine-generated) patches.
 
-``NamespaceSandbox`` (Linux, needs root or user namespaces):
+``NamespaceSandbox`` (Linux):
   * new network namespace with no interfaces except loopback-down -> no network at all
   * new PID + mount namespaces; tmpfs is mounted over /home, /root, /run, /mnt, /tmp so host
     credentials, sockets (docker, postgres) and the platform's .env are invisible
+  * the configured test interpreter's prefix (e.g. a venv under /home) is bind-mounted back
+    **read-only** at its original path, so the sandbox runs exactly that interpreter
   * runs as uid/gid 65534 (nobody) with no_new_privs
   * rlimits: address space, CPU seconds, file size, open files, processes; wall-clock timeout
-  * scrubbed environment (no API keys / RCP_* settings)
+  * scrubbed environment (no API keys / RCP_* settings); Python started with ``-E -s``
   * disposable working directory under /var/tmp/rcp-sandbox, deleted afterwards
+  Two modes, chosen automatically:
+  * ``privileged`` (running as root): ``unshare`` + ``setpriv`` to nobody.
+  * ``rootless`` (running as an unprivileged user, e.g. the worker container): an outer user
+    namespace maps the caller to root *inside the namespace only* so the mounts can be made, then
+    an inner user + mount namespace maps the process to an unprivileged uid. Mounts inherited across
+    that boundary are locked by the kernel, so the payload cannot unmount the tmpfs masks.
 
 ``DockerSandbox``: ``--network none``, ``--read-only`` rootfs, ``--cap-drop ALL``, cpu / memory /
 pids limits, non-root user. Used when Docker and the sandbox image are available.
+
+Before any test run, ``preflight()`` executes a probe *inside* the sandbox and checks that the
+interpreter, its version and the required modules are exactly the expected ones. A mismatch
+raises ``SandboxEnvironmentError``; there is no silent fallback to another Python.
 
 There is deliberately no unisolated fallback unless ``RCP_SANDBOX_ALLOW_WEAK_ISOLATION=true``.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import resource
 import shutil
@@ -33,8 +46,8 @@ from rcp.config import Settings, get_settings
 from rcp.logging import get_logger
 
 log = get_logger(__name__)
-SANDBOX_ROOT = Path("/var/tmp/rcp-sandbox")
 NOBODY = 65534
+HIDDEN_DIRS = ("/home", "/root", "/run", "/mnt", "/tmp")
 SAFE_ENV = {
     "PATH": "/usr/local/bin:/usr/bin:/bin",
     "LANG": "C.UTF-8",
@@ -43,16 +56,23 @@ SAFE_ENV = {
     "PYTHONHASHSEED": "0",
     "SHOPAPP_TELEMETRY": "0",
 }
+# -E: ignore PYTHON* variables, -s: no user site-packages. Both close environment-injection routes.
+PY_FLAGS = ("-E", "-s")
 
-
-def _host_env() -> dict[str, str]:
-    """SAFE_ENV with the platform's own interpreter first on PATH, so ``python3`` in a host-side sandbox
-    resolves to an interpreter that has pytest and the target app's dependencies (not the bare system one)."""
-    return {**SAFE_ENV, "PATH": f"{Path(sys.executable).parent}:{SAFE_ENV['PATH']}"}
+_PROBE = (
+    "import importlib.util, json, sys\n"
+    "mods = json.loads(sys.argv[1])\n"
+    "print('RCP_PROBE=' + json.dumps({'executable': sys.executable, 'version': sys.version.split()[0],"
+    " 'prefix': sys.prefix, 'missing': [m for m in mods if importlib.util.find_spec(m) is None]}))\n"
+)
 
 
 class SandboxUnavailable(RuntimeError):
     pass
+
+
+class SandboxEnvironmentError(RuntimeError):
+    """The interpreter inside the sandbox is not the expected one, or lacks required modules."""
 
 
 @dataclass
@@ -63,17 +83,59 @@ class ExecResult:
     timed_out: bool
 
 
+@dataclass(frozen=True)
+class Interpreter:
+    path: str  # absolute, *unresolved* (a venv's bin/python must keep its venv path)
+    version: str
+    prefixes: tuple[str, ...]  # directories that must be visible for the interpreter to work
+
+
+def describe_interpreter(path: str | Path) -> Interpreter:
+    """Inspect an interpreter on the host. Raises SandboxEnvironmentError if it cannot run."""
+    p = Path(path)
+    if not p.is_absolute():
+        raise SandboxEnvironmentError(f"sandbox interpreter must be an absolute path, got {path}")
+    if not os.access(p, os.X_OK):
+        raise SandboxEnvironmentError(f"sandbox interpreter {p} does not exist or is not executable")
+    code = "import json,sys;print(json.dumps([sys.version.split()[0],sys.prefix,sys.base_prefix,sys.exec_prefix]))"
+    try:
+        r = subprocess.run([str(p), *PY_FLAGS, "-c", code], capture_output=True, text=True, timeout=30,
+                           env=SAFE_ENV)
+        version, *prefixes = json.loads(r.stdout)
+    except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError, ValueError) as exc:
+        raise SandboxEnvironmentError(f"cannot run sandbox interpreter {p}: {exc}") from exc
+    return Interpreter(str(p), version, tuple(dict.fromkeys(os.path.realpath(x) for x in prefixes)))
+
+
 class SandboxBackend(ABC):
     name: str = "abstract"
     isolation: str = "strong"
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
+        self._preflight_ok = False
+
+    @property
+    @abstractmethod
+    def python(self) -> str:
+        """Absolute path of the interpreter, as seen from inside the sandbox."""
+
+    @property
+    def expected_version(self) -> str | None:
+        return None
+
+    def python_cmd(self, *args: str) -> list[str]:
+        return [self.python, *PY_FLAGS, *args]
+
+    @property
+    def root(self) -> Path:
+        return Path(self.settings.sandbox_root)
 
     def workspace(self) -> Path:
-        SANDBOX_ROOT.mkdir(parents=True, exist_ok=True)
-        os.chmod(SANDBOX_ROOT, 0o711)
-        path = SANDBOX_ROOT / uuid.uuid4().hex[:12]
+        self.root.mkdir(parents=True, exist_ok=True)
+        if self.root.stat().st_uid == os.geteuid():
+            os.chmod(self.root, 0o711)
+        path = self.root / uuid.uuid4().hex[:12]
         path.mkdir()
         return path
 
@@ -82,6 +144,35 @@ class SandboxBackend(ABC):
 
     @abstractmethod
     def run(self, workdir: Path, cmd: list[str], timeout: int | None = None) -> ExecResult: ...
+
+    def preflight(self) -> dict[str, object]:
+        """Verify, from inside the sandbox, that the expected interpreter and modules are present."""
+        ws = self.workspace()
+        try:
+            mods = json.dumps(self.settings.sandbox_required_modules)
+            r = self.run(ws, self.python_cmd("-c", _PROBE, mods), timeout=60)
+        finally:
+            self.release(ws)
+        line = next((ln for ln in r.output.splitlines() if ln.startswith("RCP_PROBE=")), None)
+        if line is None:
+            raise SandboxEnvironmentError(f"{self.name}: interpreter {self.python} did not run inside the sandbox "
+                                          f"(exit {r.returncode}): {r.output[-500:]}")
+        probe = json.loads(line.removeprefix("RCP_PROBE="))
+        problems = []
+        if probe["executable"] != self.python:
+            problems.append(f"sandbox ran {probe['executable']}, expected {self.python}")
+        if self.expected_version and probe["version"] != self.expected_version:
+            problems.append(f"Python {probe['version']} inside the sandbox, expected {self.expected_version}")
+        if probe["missing"]:
+            problems.append(f"missing modules: {', '.join(probe['missing'])}")
+        if problems:
+            raise SandboxEnvironmentError(f"{self.name}: " + "; ".join(problems))
+        self._preflight_ok = True
+        return probe
+
+    def ensure_ready(self) -> None:
+        if not self._preflight_ok:
+            self.preflight()
 
 
 def _limits(settings: Settings):
@@ -115,45 +206,108 @@ def _run(cmd: list[str], timeout: int, preexec, cwd: Path | None = None,
                       round(time.monotonic() - started, 2), timed_out)
 
 
+def _configured_interpreter(settings: Settings) -> Interpreter:
+    return describe_interpreter(settings.sandbox_python or sys.executable)
+
+
+def _q(s: str) -> str:
+    return "'" + s.replace("'", "'\\''") + "'"
+
+
+def _under_hidden(path: str) -> bool:
+    return any(path == d or path.startswith(d + "/") for d in HIDDEN_DIRS)
+
+
 class NamespaceSandbox(SandboxBackend):
     name = "linux-namespaces"
+
+    def __init__(self, settings: Settings) -> None:
+        super().__init__(settings)
+        self.interp = _configured_interpreter(settings)
+        self.rootless = os.geteuid() != 0
+
+    @property
+    def python(self) -> str:
+        return self.interp.path
+
+    @property
+    def expected_version(self) -> str | None:
+        return self.interp.version
 
     @staticmethod
     def available() -> bool:
         if not shutil.which("unshare") or not shutil.which("setpriv"):
             return False
+        cmd = ["unshare", "--net", "--mount", "--pid", "--fork", "true"]
+        if os.geteuid() != 0:
+            cmd = ["unshare", "--user", "--map-root-user", *cmd[1:]]
         try:
-            r = subprocess.run(["unshare", "--net", "--mount", "--pid", "--fork", "true"], capture_output=True,
-                               timeout=10)
-            return r.returncode == 0
+            return subprocess.run(cmd, capture_output=True, timeout=10).returncode == 0
         except (OSError, subprocess.TimeoutExpired):
             return False
 
     def workspace(self) -> Path:
         path = super().workspace()
-        os.chown(path, NOBODY, NOBODY)
+        if not self.rootless:
+            os.chown(path, NOBODY, NOBODY)
         return path
 
+    def _mount_script(self, stage: Path) -> tuple[str, list[str]]:
+        """Shell fragment that hides host dirs and re-exposes the interpreter prefixes read-only."""
+        expose = [p for p in self.interp.prefixes if _under_hidden(p)]
+        steps = ["mount --make-rprivate /"]
+        for i, src in enumerate(expose):  # stash a read-only bind of each prefix before masking
+            dst = stage / str(i)
+            steps += [f"mount --bind {_q(src)} {_q(str(dst))}", f"mount -o remount,bind,ro {_q(str(dst))}"]
+        steps += [f"mount -t tmpfs -o size=16m,mode=755 tmpfs {d}" for d in HIDDEN_DIRS if Path(d).is_dir()]
+        for i, target in enumerate(expose):  # put each prefix back at its original path
+            src = str(stage / str(i))
+            steps += [f"mkdir -p {_q(target)}", f"mount --bind {_q(src)} {_q(target)}",
+                      f"mount -o remount,bind,ro {_q(target)}", f"umount {_q(src)}"]
+        return " && ".join(steps), expose
+
     def run(self, workdir: Path, cmd: list[str], timeout: int | None = None) -> ExecResult:
-        for root, dirs, files in os.walk(workdir):
-            for name in dirs + files:
-                os.lchown(os.path.join(root, name), NOBODY, NOBODY)
-        env = " ".join(f"{k}={_q(v)}" for k, v in {**_host_env(), "HOME": str(workdir), "TMPDIR": str(workdir / ".tmp"),
-                                                "SHOPAPP_STATE_DIR": str(workdir / ".state")}.items())
+        if not self.rootless:
+            for root, dirs, files in os.walk(workdir):
+                for name in dirs + files:
+                    os.lchown(os.path.join(root, name), NOBODY, NOBODY)
         (workdir / ".tmp").mkdir(exist_ok=True)
-        os.chown(workdir / ".tmp", NOBODY, NOBODY)
-        hide = " && ".join(f"mount -t tmpfs -o size=16m,mode=755 tmpfs {d}"
-                           for d in ("/home", "/root", "/run", "/mnt", "/tmp") if Path(d).is_dir())
-        inner = " ".join(_q(c) for c in cmd)
-        script = (f"mount --make-rprivate / && {hide} && cd {_q(str(workdir))} && "
-                  f"exec setpriv --reuid={NOBODY} --regid={NOBODY} --clear-groups --no-new-privs "
-                  f"env -i {env} {inner}")
-        full = ["unshare", "--net", "--pid", "--mount", "--fork", "--mount-proc", "--kill-child", "sh", "-c", script]
-        return _run(full, timeout or self.settings.sandbox_timeout_seconds, _limits(self.settings))
+        if not self.rootless:
+            os.chown(workdir / ".tmp", NOBODY, NOBODY)
+        stage = self.root / f".stage-{uuid.uuid4().hex[:12]}"
+        stage.mkdir(mode=0o700)
+        try:
+            mounts, expose = self._mount_script(stage)
+            for i in range(len(expose)):
+                (stage / str(i)).mkdir()
+            env_vars = {**SAFE_ENV, "PATH": f"{Path(self.python).parent}:{SAFE_ENV['PATH']}", "HOME": str(workdir),
+                        "TMPDIR": str(workdir / ".tmp"), "SHOPAPP_STATE_DIR": str(workdir / ".state")}
+            env = " ".join(f"{k}={_q(v)}" for k, v in env_vars.items())
+            inner = " ".join(_q(c) for c in cmd)
+            if self.rootless:
+                # inner user namespace: unprivileged uid, mounts from the outer namespace are locked
+                drop = (f"exec unshare --user --mount --map-user={NOBODY} --map-group={NOBODY} "
+                        f"setpriv --no-new-privs env -i {env} {inner}")
+                outer = ["unshare", "--user", "--map-root-user", "--net", "--pid", "--mount", "--fork",
+                         "--mount-proc", "--kill-child"]
+            else:
+                drop = (f"exec setpriv --reuid={NOBODY} --regid={NOBODY} --clear-groups --no-new-privs "
+                        f"env -i {env} {inner}")
+                outer = ["unshare", "--net", "--pid", "--mount", "--fork", "--mount-proc", "--kill-child"]
+            script = f"{mounts} && cd {_q(str(workdir))} && {drop}"
+            return _run([*outer, "sh", "-c", script], timeout or self.settings.sandbox_timeout_seconds,
+                        _limits(self.settings))
+        finally:
+            shutil.rmtree(stage, ignore_errors=True)
 
 
 class DockerSandbox(SandboxBackend):
     name = "docker"
+    IMAGE_PYTHON = "/usr/local/bin/python3"
+
+    @property
+    def python(self) -> str:
+        return self.IMAGE_PYTHON
 
     @staticmethod
     def available(image: str) -> bool:
@@ -179,13 +333,22 @@ class WeakSubprocessSandbox(SandboxBackend):
     name = "subprocess-weak"
     isolation = "weak"
 
+    def __init__(self, settings: Settings) -> None:
+        super().__init__(settings)
+        self.interp = _configured_interpreter(settings)
+
+    @property
+    def python(self) -> str:
+        return self.interp.path
+
+    @property
+    def expected_version(self) -> str | None:
+        return self.interp.version
+
     def run(self, workdir: Path, cmd: list[str], timeout: int | None = None) -> ExecResult:
+        env = {**SAFE_ENV, "PATH": f"{Path(self.python).parent}:{SAFE_ENV['PATH']}"}
         return _run(cmd, timeout or self.settings.sandbox_timeout_seconds, _limits(self.settings), cwd=workdir,
-                    env=_host_env())
-
-
-def _q(s: str) -> str:
-    return "'" + s.replace("'", "'\\''") + "'"
+                    env=env)
 
 
 def select_backend(settings: Settings | None = None) -> SandboxBackend:

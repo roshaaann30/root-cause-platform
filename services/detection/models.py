@@ -7,13 +7,13 @@ import pickle
 from functools import lru_cache
 from pathlib import Path
 
+from ml.artifacts import verify_artifact
 from ml.baselines.detectors import (
     Detector,
     ErrorRateDetector,
     LatencyDetector,
     ZScoreDetector,
 )
-from ml.artifacts import verify_artifact
 from rcp.config import get_settings
 from rcp.logging import get_logger
 

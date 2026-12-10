@@ -66,8 +66,8 @@ def test_compatibility_rules():
 
 def test_ranker_roundtrip_uses_safe_loading(tmp_path):
     torch = pytest.importorskip("torch")
-    from ml.gnn.train import GraphSample, Ranker, TrainConfig, train_ranker
     from ml.features import FEATURE_NAMES
+    from ml.gnn.train import GraphSample, Ranker, TrainConfig, train_ranker
 
     rng = np.random.default_rng(0)
     samples = []

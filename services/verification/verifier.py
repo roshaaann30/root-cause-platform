@@ -24,10 +24,11 @@ from io import BytesIO
 from pathlib import Path
 from typing import Any
 
-from services.verification.sandbox import SandboxBackend
+from services.verification.sandbox import SandboxBackend, SandboxEnvironmentError
 
 SUITES = {"unit": "tests/unit", "integration": "tests/integration"}
-PROTECTED = re.compile(r"^(tests/|.*conftest\.py$|pytest\.ini$|setup\.cfg$|pyproject\.toml$|tox\.ini$|\.github/)")
+PROTECTED = re.compile(r"^(tests/|.*conftest\.py$|pytest\.ini$|setup\.cfg$|pyproject\.toml$|tox\.ini$|\.github/"
+                       r"|.*sitecustomize\.py$|.*usercustomize\.py$|.*\.pth$|.*__main__\.py$)")
 MAX_CHANGED_LINES = 80
 
 
@@ -138,8 +139,8 @@ def run_suites(backend: SandboxBackend, tree: Path) -> dict[str, SuiteResult]:
         if not (tree / path).exists():
             continue
         xml = f".reports/{suite}.xml"
-        r = backend.run(tree, ["python3", "-m", "pytest", "-q", "-p", "no:cacheprovider", path, f"--junitxml={xml}",
-                               "--maxfail=50"])
+        r = backend.run(tree, backend.python_cmd("-m", "pytest", "-q", "-p", "no:cacheprovider", path,
+                                                 f"--junitxml={xml}", "--maxfail=50"))
         res = _parse_junit(tree / xml, suite)
         res.duration_s, res.timed_out = r.duration_s, r.timed_out
         res.output_tail = r.output[-4000:]
@@ -159,6 +160,10 @@ def verify(repo: Path, base_commit: str, diff: str, backend: SandboxBackend) -> 
     problems = policy_violations(diff)
     if problems:
         return Verification("failed", "policy: " + "; ".join(problems), backend.name, {}, {}, "", 0.0)
+    try:
+        backend.ensure_ready()  # wrong interpreter / missing deps -> "error", never a silent mis-verdict
+    except SandboxEnvironmentError as exc:
+        return Verification("error", f"sandbox environment invalid: {exc}", backend.name, {}, {}, str(exc), 0.0)
     base_dir, patch_dir = backend.workspace(), backend.workspace()
     try:
         snapshot(repo, base_commit, base_dir)
@@ -197,6 +202,6 @@ def verify(repo: Path, base_commit: str, diff: str, backend: SandboxBackend) -> 
 
 
 def cleanup_all() -> None:
-    from services.verification.sandbox import SANDBOX_ROOT
+    from rcp.config import get_settings
 
-    shutil.rmtree(SANDBOX_ROOT, ignore_errors=True)
+    shutil.rmtree(get_settings().sandbox_root, ignore_errors=True)
