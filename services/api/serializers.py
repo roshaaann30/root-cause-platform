@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from rcp.models import Anomaly, Incident, Investigation, InvestigationStep, Patch, VerificationRun
+from rcp.models import Anomaly, Incident, Investigation, InvestigationStep, Job, Patch, VerificationRun
 
 
 def incident_brief(i: Incident) -> dict[str, Any]:
@@ -45,4 +45,13 @@ def investigation(inv: Investigation, with_steps: bool = True) -> dict[str, Any]
            "tool_calls": inv.tool_calls}
     if with_steps:
         out["steps"] = [step(s) for s in inv.steps]
+    return out
+
+
+def job(j: Job, detail: bool = False) -> dict[str, Any]:
+    out = {"id": j.id, "kind": j.kind, "status": j.status, "attempts": j.attempts, "max_attempts": j.max_attempts,
+           "payload": j.payload, "created_at": j.created_at, "started_at": j.started_at, "finished_at": j.finished_at,
+           "run_after": j.run_after, "lease_owner": j.lease_owner, "last_error": (j.last_error or "")[:300] or None}
+    if detail:
+        out |= {"error_history": j.error_history, "result": j.result, "lease_expires_at": j.lease_expires_at}
     return out

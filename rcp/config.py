@@ -57,6 +57,11 @@ class Settings(BaseSettings):
     sandbox_required_modules: list[str] = ["pytest", "fastapi", "httpx", "anyio", "psutil", "prometheus_client",
                                            "opentelemetry.sdk"]
 
+    # --- job queue / workers --------------------------------------------------------------------
+    worker_lease_seconds: float = 120.0  # heartbeats every lease/3; an expired lease means the worker died
+    job_max_attempts: int = 3
+    embedded_worker: bool = False  # dev only: run a worker thread inside the API process
+
     # --- API -----------------------------------------------------------------------------------
     api_cors_origins: list[str] = ["http://localhost:5173", "http://localhost:8080"]
     auth_token_ttl_minutes: int = 480

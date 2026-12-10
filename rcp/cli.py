@@ -29,6 +29,11 @@ def main(argv: list[str] | None = None) -> None:
     models_sub = models.add_subparsers(dest="models_cmd", required=True)
     mv = models_sub.add_parser("verify", help="check checksums and library compatibility of every artifact")
     mv.add_argument("--dir", type=Path, default=None)
+    wk = sub.add_parser("worker", help="run a background worker (durable job queue)")
+    wk.add_argument("--kinds", nargs="*", default=None, help="only these job kinds")
+    wk.add_argument("--lease", type=float, default=None, help="lease seconds (default RCP_WORKER_LEASE_SECONDS)")
+    wk.add_argument("--max-jobs", type=int, default=None, help="exit after N jobs (tests / batch)")
+    wk.add_argument("--poll", type=float, default=1.0)
     users = sub.add_parser("users", help="manage platform accounts (no default accounts exist)")
     users_sub = users.add_subparsers(dest="users_cmd", required=True)
     uc = users_sub.add_parser("create", help="create an account; password is read from stdin or prompted")
@@ -68,6 +73,12 @@ def main(argv: list[str] | None = None) -> None:
         from services.orchestrator import investigate
 
         print(json.dumps({"investigation_id": investigate(args.incident_id)}))
+    elif args.cmd == "worker":
+        from services.worker import Worker
+
+        w = Worker(kinds=args.kinds, lease_s=args.lease, poll_s=args.poll)
+        w.install_signal_handlers()
+        w.run_forever(max_jobs=args.max_jobs)
     elif args.cmd == "users":
         _users(args)
     elif args.cmd == "audit":

@@ -98,7 +98,7 @@ class InvestigationRunner:
         self.tools = InvestigationTools(self.session, self.incident_id, self.repo, self.ledger)
         self.provider = provider or make_provider(self.settings)
         self.patcher = OfflinePatcher(self.repo)
-        self._seq = 0
+        self._seq = max([st.seq for st in inv.steps], default=0)  # continue the timeline on retries
         self.started = time.monotonic()
 
     # -------------------------------------------------------------------- persistence --
@@ -391,12 +391,16 @@ class InvestigationRunner:
             self.session.close()
 
 
-def start_investigation(session: Session, incident_id: int, settings: Settings | None = None) -> Investigation:
+def start_investigation(session: Session, incident_id: int, settings: Settings | None = None, *,
+                        commit: bool = True) -> Investigation:
     settings = settings or get_settings()
     provider = settings.llm_provider if settings.llm_provider != "offline" else "offline-heuristic"
     inv = Investigation(incident_id=incident_id, status="queued", provider=provider)
     session.add(inv)
-    session.commit()
+    if commit:
+        session.commit()
+    else:
+        session.flush()
     return inv
 
 

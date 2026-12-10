@@ -15,12 +15,13 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, 
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 from sse_starlette.sse import EventSourceResponse
 
+from rcp import jobs
 from rcp.config import REPO_ROOT, get_settings
 from rcp.db import SessionLocal
 from rcp.logging import configure_logging, get_logger
@@ -34,6 +35,7 @@ from rcp.models import (
     Incident,
     Investigation,
     InvestigationStep,
+    Job,
     LocalizationResult,
     LogRecord,
     Patch,
@@ -54,11 +56,10 @@ from rcp.security import (
 )
 from services.api import serializers as ser
 from services.api.auth import Principal, current_principal, current_user, require_role
-from services.api.deps import executor, get_db
-from services.investigation.agent import run_investigation, start_investigation
+from services.api.deps import get_db
+from services.investigation.agent import start_investigation
 from services.verification.approval import ApprovalError, ApprovalForbidden, decide
-from services.verification.sandbox import SandboxUnavailable, select_backend
-from services.verification.verifier import verify
+from services.verification.sandbox import SandboxEnvironmentError, SandboxUnavailable, select_backend
 
 configure_logging(get_settings().log_level)
 log = get_logger("rcp.api")
@@ -70,7 +71,13 @@ api = APIRouter(dependencies=[Depends(current_user)])
 
 HTTP_REQUESTS = Counter("rcp_api_requests_total", "API requests", ["route", "status"])
 HTTP_LATENCY = Histogram("rcp_api_request_seconds", "API latency", ["route"])
-INVESTIGATIONS = Counter("rcp_investigations_total", "Investigations by outcome", ["status"])
+INVESTIGATIONS = Counter("rcp_investigations_total", "Investigations requested", ["status"])
+JOBS = Gauge("rcp_jobs", "Jobs in the durable queue by status", ["status"])
+
+if get_settings().embedded_worker:  # development convenience only; production runs `rcp worker`
+    from services.worker import start_embedded
+
+    start_embedded()
 
 
 @app.middleware("http")
@@ -86,18 +93,36 @@ async def metrics_mw(request: Request, call_next):
 
 @app.get("/metrics", include_in_schema=False)
 def metrics() -> Response:
+    try:
+        with SessionLocal() as s:
+            depth = jobs.queue_depth(s)
+        for st in ("queued", "running", "retrying", "completed", "failed", "cancelled"):
+            JOBS.labels(st).set(depth.get(st, 0))
+    except Exception:  # noqa: BLE001 - metrics must not fail because the database is down
+        log.warning("could not read queue depth for /metrics")
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+
+_SANDBOX_STATUS: dict[str, Any] = {"at": 0.0, "value": None}
+
+
+def _sandbox_status() -> str:
+    """Probe the sandbox at most every 5 minutes (it spawns processes); the result is informational:
+    patch verification runs in the workers, which validate their own sandbox before every run."""
+    if time.monotonic() - _SANDBOX_STATUS["at"] > 300 or _SANDBOX_STATUS["value"] is None:
+        try:
+            value = select_backend(get_settings()).name
+        except (SandboxUnavailable, SandboxEnvironmentError):
+            value = "unavailable"
+        _SANDBOX_STATUS.update(at=time.monotonic(), value=value)
+    return str(_SANDBOX_STATUS["value"])
 
 
 @app.get("/api/health")
 def health(db: Session = Depends(get_db)) -> dict[str, Any]:
     db.execute(select(1))
-    s = get_settings()
-    try:
-        sandbox = select_backend(s).name
-    except SandboxUnavailable:
-        sandbox = "unavailable"
-    return {"status": "ok", "llm_provider": s.llm_provider, "sandbox": sandbox}
+    return {"status": "ok", "llm_provider": get_settings().llm_provider, "sandbox": _sandbox_status(),
+            "queue": jobs.queue_depth(db)}
 
 
 # ----------------------------------------------------------------------------- auth --
@@ -259,7 +284,7 @@ def overview(db: Session = Depends(get_db)) -> dict[str, Any]:
     return {
         "totals": {"incidents": len(incidents),
                    "open_incidents": sum(i.status not in ("resolved",) for i in incidents),
-                   "active_investigations": sum(i.status in ("queued", "running") for i in invs),
+                   "active_investigations": sum(i.status in ("queued", "running", "retrying") for i in invs),
                    "anomalies": db.scalar(select(func.count()).select_from(Anomaly)),
                    "services": db.scalar(select(func.count()).select_from(Service)),
                    "verified_patches": db.scalar(select(func.count()).select_from(Patch).where(
@@ -404,28 +429,25 @@ def service_graph(incident_id: int | None = None, db: Session = Depends(get_db))
 
 
 # ------------------------------------------------------------------- investigations --
-def _run_bg(inv_id: int) -> None:
-    try:
-        run_investigation(inv_id)
-        INVESTIGATIONS.labels("completed").inc()
-    except Exception:  # noqa: BLE001 - recorded on the investigation row
-        INVESTIGATIONS.labels("failed").inc()
-
-
 @api.post("/api/incidents/{incident_id}/investigate", status_code=202)
 def investigate(incident_id: int, user: User = Depends(require_role("reviewer")),
                 db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Durably enqueue an investigation. One active investigation per incident: a concurrent or repeated
+    request returns the existing one (idempotency key + partial unique index)."""
     if db.get(Incident, incident_id) is None:
         raise HTTPException(404, "incident not found")
-    running = db.scalars(select(Investigation).where(Investigation.incident_id == incident_id,
-                                                     Investigation.status.in_(["queued", "running"]))).first()
-    if running:
-        return {"investigation_id": running.id, "status": running.status}
-    inv = start_investigation(db, incident_id)
-    audit(db, user, "investigation.requested", "incident", incident_id, {"investigation_id": inv.id})
+    inv = start_investigation(db, incident_id, commit=False)
+    q = jobs.enqueue(db, "investigation", {"investigation_id": inv.id},
+                     idempotency_key=f"investigation:incident:{incident_id}",
+                     max_attempts=get_settings().job_max_attempts, requested_by_user_id=user.id)
+    if not q.created:
+        db.rollback()  # discard the new investigation row; report the one already in flight
+        return {"investigation_id": q.job.payload["investigation_id"], "job_id": q.job.id, "status": q.job.status,
+                "deduplicated": True}
+    audit(db, user, "investigation.requested", "incident", incident_id, {"investigation_id": inv.id, "job_id": q.job.id})
     db.commit()
-    executor.submit(_run_bg, inv.id)
-    return {"investigation_id": inv.id, "status": "queued"}
+    INVESTIGATIONS.labels("queued").inc()
+    return {"investigation_id": inv.id, "job_id": q.job.id, "status": "queued", "deduplicated": False}
 
 
 @api.get("/api/investigations")
@@ -498,24 +520,28 @@ def reverify(patch_id: int, user: User = Depends(require_role("reviewer")), db: 
     p = db.get(Patch, patch_id)
     if p is None:
         raise HTTPException(404, "patch not found")
-    audit(db, user, "patch.reverify_requested", "patch", patch_id)
+    q = jobs.enqueue(db, "verification", {"patch_id": patch_id}, idempotency_key=f"verification:patch:{patch_id}",
+                     max_attempts=get_settings().job_max_attempts, requested_by_user_id=user.id)
+    if q.created:
+        audit(db, user, "patch.reverify_requested", "patch", patch_id, {"job_id": q.job.id})
     db.commit()
+    return {"status": q.job.status, "job_id": q.job.id, "deduplicated": not q.created}
 
-    def job() -> None:
-        from rcp.models import VerificationRun
-        with SessionLocal() as s:
-            patch = s.get(Patch, patch_id)
-            assert patch is not None
-            v = verify(get_settings().target_repo, patch.base_commit, patch.diff, select_backend())
-            s.add(VerificationRun(patch_id=patch.id, status=v.status, sandbox=v.sandbox, baseline=v.baseline,
-                                  patched=v.patched, verdict_reason=v.reason, log=v.log[-60000:],
-                                  duration_s=v.duration_s))
-            if patch.status in ("verified", "rejected", "proposed"):
-                patch.status = "verified" if v.status == "passed" else "rejected"
-            s.commit()
 
-    executor.submit(job)
-    return {"status": "queued"}
+@api.get("/api/jobs")
+def list_jobs(status: str | None = None, limit: int = Query(100, le=500), db: Session = Depends(get_db)):
+    q = select(Job).order_by(Job.id.desc()).limit(limit)
+    if status:
+        q = q.where(Job.status == status)
+    return [ser.job(j) for j in db.scalars(q)]
+
+
+@api.get("/api/jobs/{job_id}")
+def get_job(job_id: int, db: Session = Depends(get_db)):
+    j = db.get(Job, job_id)
+    if j is None:
+        raise HTTPException(404, "job not found")
+    return ser.job(j, detail=True)
 
 
 @api.post("/api/patches/{patch_id}/approve")
