@@ -152,8 +152,9 @@ class OpenAIProvider(LLMProvider):
             headers={"Authorization": f"Bearer {self.key}"},
         )
         r.raise_for_status()
-        choice = r.json()["choices"][0]["message"]
-        out = ProviderResponse(text=choice.get("content") or "")
+        data = r.json()
+        choice = data["choices"][0]["message"]
+        out = ProviderResponse(text=choice.get("content") or "", usage=data.get("usage", {}))
         for c in choice.get("tool_calls") or []:
             out.tool_calls.append(
                 ToolCall(c["id"], c["function"]["name"], json.loads(c["function"]["arguments"] or "{}"))

@@ -26,3 +26,4 @@ coverage.xml
 dashboard/coverage/
 ml/experiments/results/*quick*
 dashboard/tsconfig.tsbuildinfo
+data/synthetic/*.meta.json

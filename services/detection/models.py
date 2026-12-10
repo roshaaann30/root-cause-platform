@@ -22,10 +22,11 @@ log = get_logger(__name__)
 
 def artifact_dir() -> Path:
     d = get_settings().model_dir
-    if (d / "graphsage.pt").exists():
+    primary = f"{get_settings().localization_model}.pt"
+    if (d / primary).exists():
         return d
     quick = d / "quick"
-    return quick if (quick / "graphsage.pt").exists() else d
+    return quick if (quick / primary).exists() else d
 
 
 @lru_cache

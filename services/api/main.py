@@ -328,6 +328,9 @@ def overview(db: Session = Depends(get_db)) -> dict[str, Any]:
             "best_detector": r["best_detector"],
             "detection_precision": det["precision"],
             "detection_recall": det["recall"],
+            "primary_model": get_settings().localization_model,
+            "primary_top1": loc[get_settings().localization_model]["test"]["top1"]["mean"],
+            "primary_top3": loc[get_settings().localization_model]["test"]["top3"]["mean"],
             "graphsage_top1": loc["graphsage"]["test"]["top1"]["mean"],
             "graphsage_top3": loc["graphsage"]["test"]["top3"]["mean"],
             "best_heuristic_top1": max(v["test"]["top1"] for k, v in loc.items() if v["kind"] == "baseline"),
@@ -433,6 +436,7 @@ def get_incident(incident_id: int, db: Session = Depends(get_db)) -> dict[str, A
         "summary": inc.summary,
         "anomalies": [ser.anomaly(a) for a in sorted(inc.anomalies, key=lambda a: a.window_start)],
         "localization": loc,
+        "primary_localization_method": get_settings().localization_model,
         "series": series,
         "deployments": [
             {"service": d.service, "commit": d.commit_hash, "deployed_at": d.deployed_at} for d in deploys
@@ -546,7 +550,8 @@ def service_graph(incident_id: int | None = None, db: Session = Depends(get_db))
     if inc:
         r = db.scalars(
             select(LocalizationResult).where(
-                LocalizationResult.incident_id == inc.id, LocalizationResult.method == "graphsage"
+                LocalizationResult.incident_id == inc.id,
+                LocalizationResult.method == get_settings().localization_model,
             )
         ).first()
         if r:

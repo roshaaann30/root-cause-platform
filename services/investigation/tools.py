@@ -200,7 +200,7 @@ class InvestigationTools:
         return {
             "ref_prefix": "localization:",
             "rankings": out,
-            "note": "graphsage/gat scores are fault probabilities; heuristic scores are unnormalized",
+            "note": "mlp/graphsage/gat scores are fault probabilities; heuristic scores are unnormalized",
         }
 
     def get_service_metrics(self, service: str) -> dict[str, Any]:

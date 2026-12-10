@@ -112,8 +112,8 @@ export function OverviewPage() {
                 <dl className="space-y-3">
                   <div className="flex justify-between gap-4"><dt className="text-ink-2">Incident detection ({data.model.best_detector.replaceAll("_", " ")})</dt>
                     <dd className="text-right font-medium">precision {pct(data.model.detection_precision)}, recall {pct(data.model.detection_recall)}</dd></div>
-                  <div className="flex justify-between gap-4"><dt className="text-ink-2">GraphSAGE root cause in top 1</dt><dd className="font-medium">{pct(data.model.graphsage_top1)}</dd></div>
-                  <div className="flex justify-between gap-4"><dt className="text-ink-2">GraphSAGE root cause in top 3</dt><dd className="font-medium">{pct(data.model.graphsage_top3)}</dd></div>
+                  <div className="flex justify-between gap-4"><dt className="text-ink-2">{(data.model.primary_model ?? "graphsage").toUpperCase()} root cause in top 1</dt><dd className="font-medium">{pct(data.model.primary_top1 ?? data.model.graphsage_top1)}</dd></div>
+                  <div className="flex justify-between gap-4"><dt className="text-ink-2">{(data.model.primary_model ?? "graphsage").toUpperCase()} root cause in top 3</dt><dd className="font-medium">{pct(data.model.primary_top3 ?? data.model.graphsage_top3)}</dd></div>
                   <div className="flex justify-between gap-4"><dt className="text-ink-2">Best non-learned baseline, top 1</dt><dd className="font-medium">{pct(data.model.best_heuristic_top1)}</dd></div>
                   <p className="border-t border-line-2 pt-3 text-[12.5px] text-ink-3">Held-out simulated topologies never seen in training. Live-system results are on the evaluation page.</p>
                 </dl>

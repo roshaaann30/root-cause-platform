@@ -26,9 +26,10 @@ class Scenario:
     name: str
     fault_type: str
     root_cause: str
-    kind: Literal["runtime", "code"]
+    kind: Literal["runtime", "code", "mixed"]
     description: str
     chaos: dict[str, Any] | None = None  # runtime fault spec (service, type, params)
+    extra_chaos: tuple[dict[str, Any], ...] = ()  # additional simultaneous runtime faults (multi-root)
     edit: CodeEdit | None = None
     commit_message: str = ""
     commit_author: str = "Platform Bot <bot@shopapp.dev>"
@@ -68,6 +69,62 @@ def _inventory_pool_misconfig(repo: Path) -> None:
     _replace(cfg, '"db_pool_size": 8,', '"db_pool_size": 1,')
 
 
+def _payments_limit_with_currency_bug(repo: Path) -> None:
+    """A genuine security fix (single-charge limit) bundled with a regression (lower-cased FX key).
+    Reverting the whole commit removes the security control; the correct remediation is a forward fix."""
+    pricing = repo / "shopapp" / "payments" / "pricing.py"
+    _replace(
+        pricing,
+        'FX_RATES = {"USD": 1.0, "EUR": 0.92, "GBP": 0.79, "INR": 83.2}\n',
+        'FX_RATES = {"USD": 1.0, "EUR": 0.92, "GBP": 0.79, "INR": 83.2}\n\n'
+        "# SEC-88: cap a single charge to limit card-testing fraud exposure\n"
+        "MAX_CHARGE_USD_CENTS = 2_000_000\n\n\n"
+        "def charge_limit(currency: str) -> int:\n"
+        '    """Single-charge limit expressed in the charge currency."""\n'
+        "    return int(MAX_CHARGE_USD_CENTS * FX_RATES[currency.strip().lower()])\n",
+    )
+    _replace(
+        pricing,
+        "    subtotal = convert(amount_usd_cents, currency)\n",
+        "    subtotal = convert(amount_usd_cents, currency)\n"
+        "    if subtotal > charge_limit(currency):\n"
+        '        raise ValueError("amount exceeds the single-charge limit")\n',
+    )
+
+
+def _catalog_timeout_misconfig(repo: Path) -> None:
+    cfg = repo / "config" / "services.json"
+    _replace(
+        cfg,
+        '"catalog":   {"port": 8102, "kind": "service", "timeout_s": 1.5}',
+        '"catalog":   {"port": 8102, "kind": "service", "timeout_s": 0.005}',
+    )
+
+
+def _orders_avg_price_bug(repo: Path) -> None:
+    app = repo / "shopapp" / "orders" / "app.py"
+    _replace(
+        app,
+        '        amount = sum(p["price_cents"] * i.qty for p, i in zip(products, req.items, strict=True))\n',
+        '        amount = sum(p["price_cents"] * i.qty for p, i in zip(products, req.items, strict=True))\n'
+        "        units = sum(i.qty for i in req.items)\n"
+        "        # ANL-17: average price of the additional units, for basket analytics\n"
+        '        avg_extra_unit_cents = (amount - products[0]["price_cents"]) // (units - 1)\n'
+        '        log.debug("basket analytics", extra={"ctx": {"avg_extra_unit_cents": avg_extra_unit_cents}})\n',
+    )
+
+
+def _orders_harmless_change(repo: Path) -> None:
+    """A real but behaviour-neutral deploy (log wording) that coincides with an unrelated fault."""
+    app = repo / "shopapp" / "orders" / "app.py"
+    _replace(app, 'log.info("order placed"', 'log.info("order confirmed"')
+
+
+def _payments_harmless_change(repo: Path) -> None:
+    app = repo / "shopapp" / "payments" / "app.py"
+    _replace(app, 'log.info("charge authorized"', 'log.info("charge approved"')
+
+
 SCENARIOS: dict[str, Scenario] = {
     s.name: s
     for s in [
@@ -92,6 +149,40 @@ SCENARIOS: dict[str, Scenario] = {
             commit_message="chore(inventory): right-size DB pool to cut idle connections",
             commit_author="Arjun Mehta <arjun@shopapp.dev>",
             redeploy=("inventory",),
+        ),
+        Scenario(
+            name="payments-limit-currency-regression",
+            fault_type="faulty_deployment",
+            root_cause="payments",
+            kind="code",
+            description="Security fix (charge limit) shipped together with a lower-cased FX lookup that "
+            "fails every charge. A full revert would remove the security control.",
+            edit=_payments_limit_with_currency_bug,
+            commit_message="fix(payments): cap single charges (SEC-88) and normalise currency keys",
+            commit_author="Mei Chen <mei@shopapp.dev>",
+            redeploy=("payments",),
+        ),
+        Scenario(
+            name="catalog-timeout-misconfig",
+            fault_type="misconfiguration",
+            root_cause="catalog",
+            kind="code",
+            description="Catalog's inventory client timeout set to 5 ms in a config change.",
+            edit=_catalog_timeout_misconfig,
+            commit_message="perf(catalog): fail fast on slow inventory responses",
+            commit_author="Arjun Mehta <arjun@shopapp.dev>",
+            redeploy=("catalog",),
+        ),
+        Scenario(
+            name="orders-bad-deploy",
+            fault_type="faulty_deployment",
+            root_cause="orders",
+            kind="code",
+            description="Basket analytics divides by (units - 1): single-unit orders raise ZeroDivisionError.",
+            edit=_orders_avg_price_bug,
+            commit_message="feat(orders): basket analytics for additional units (ANL-17)",
+            commit_author="Dana Iyer <dana@shopapp.dev>",
+            redeploy=("orders",),
         ),
         Scenario(
             name="payments-latency",

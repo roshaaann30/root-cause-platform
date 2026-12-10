@@ -22,6 +22,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
+from rcp.config import get_settings
 from services.investigation.providers import LLMProvider, ProviderResponse, ToolCall
 from services.investigation.schemas import PatchProposal
 
@@ -112,12 +113,17 @@ class OfflineInvestigator(LLMProvider):
     @staticmethod
     def candidates(R) -> list[str]:
         loc = R["get_localization"][-1][1]["rankings"] if R.get("get_localization") else {}
+        primary = get_settings().localization_model
+        # the primary learned ranker leads; the other learned rankers share the weight the second model had
+        # before the MLP became the default (0.8 in total), so adding models does not change the fusion balance
         weights = {
-            "graphsage": 1.0,
-            "gat": 0.8,
+            "mlp": 0.4,
+            "graphsage": 0.4,
+            "gat": 0.4,
             "graph_deepest_anomalous": 0.7,
             "graph_pagerank": 0.6,
             "zscore_sum": 0.4,
+            primary: 1.0,
         }
         score: dict[str, float] = defaultdict(float)
         for method, ranking in loc.items():
@@ -195,7 +201,8 @@ class OfflineInvestigator(LLMProvider):
         metrics = {i["service"]: o for i, o in R.get("get_service_metrics", [])}
         evidence: list[dict[str, str]] = []
         loc = R["get_localization"][-1][1]["rankings"]
-        primary = "graphsage" if "graphsage" in loc else next(iter(loc), None)
+        configured = get_settings().localization_model
+        primary = configured if configured in loc else next(iter(loc), None)
         if primary:
             rank = next((i + 1 for i, r in enumerate(loc[primary]) if r["service"] == suspect), None)
             prob = next((r["score"] for r in loc[primary] if r["service"] == suspect), None)

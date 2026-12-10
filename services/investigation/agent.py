@@ -106,7 +106,16 @@ class InvestigationRunner:
         self.provider = provider or make_provider(self.settings)
         self.patcher = OfflinePatcher(self.repo)
         self._seq = max([st.seq for st in inv.steps], default=0)  # continue the timeline on retries
+        self.usage: dict[str, int] = {"llm_calls": 0, "input_tokens": 0, "output_tokens": 0}
         self.started = time.monotonic()
+
+    def _count(self, resp) -> None:
+        if isinstance(self.provider, OfflineInvestigator):
+            return
+        u = resp.usage or {}
+        self.usage["llm_calls"] += 1
+        self.usage["input_tokens"] += int(u.get("input_tokens", u.get("prompt_tokens", 0)) or 0)
+        self.usage["output_tokens"] += int(u.get("output_tokens", u.get("completion_tokens", 0)) or 0)
 
     # -------------------------------------------------------------------- persistence --
     def emit(self, kind: str, title: str, detail: dict[str, Any] | None = None) -> None:
@@ -151,6 +160,7 @@ class InvestigationRunner:
     def agent(self, state: State) -> State:
         system = SYSTEM_PROMPT.format(incident_id=self.incident_id)
         resp = self.provider.step(system, state["transcript"], TOOL_SPECS + [SUBMIT_REPORT])
+        self._count(resp)
         msg = {
             "role": "assistant",
             "content": resp.text,
@@ -322,6 +332,7 @@ class InvestigationRunner:
         allowed = [t for t in TOOL_SPECS if t["name"] in ("read_source", "get_commit_diff")] + [SUBMIT_PATCH]
         for _ in range(6):
             resp = self.provider.step("You write minimal, correct patches.", transcript, allowed)
+            self._count(resp)
             calls: list[dict[str, Any]] = [
                 {"id": c.id, "name": c.name, "input": c.input} for c in resp.tool_calls
             ]
@@ -430,6 +441,7 @@ class InvestigationRunner:
             "investigation_seconds": elapsed,
             "verified_patch_id": state.get("verified_patch_id"),
             "patch_attempts": state.get("patch_attempts", 0),
+            "usage": self.usage,
         }
         self.session.commit()
         self.emit(

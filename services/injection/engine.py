@@ -46,12 +46,11 @@ class FaultInjectionEngine:
     def inject(self, scenario: Scenario, env: LiveEnvironment | None, run_id: str) -> GroundTruth:
         started = datetime.now(UTC)
         commit = None
-        if scenario.kind == "runtime":
-            assert scenario.chaos is not None
-            spec = {"id": f"fault-{run_id}", "enabled": True, **scenario.chaos}
-            self.fault_config.write_text(json.dumps({"faults": [spec]}))
-        else:
-            assert scenario.edit is not None
+        if scenario.chaos is not None:
+            specs = [scenario.chaos, *scenario.extra_chaos]
+            faults = [{"id": f"fault-{run_id}-{i}", "enabled": True, **s} for i, s in enumerate(specs)]
+            self.fault_config.write_text(json.dumps({"faults": faults}))
+        if scenario.edit is not None:
             scenario.edit(self.target_repo)
             commit = commit_all(self.target_repo, scenario.commit_message, scenario.commit_author)
             if env is not None:
@@ -91,6 +90,13 @@ def run_scenario(
 ) -> tuple[GroundTruth, Path]:
     """Fresh repo + services, baseline traffic, inject, faulty traffic, tear down."""
     scenario = SCENARIOS[scenario_name]
+    if (
+        scenario.kind == "runtime"
+        and scenario.chaos is None
+        or scenario.kind == "code"
+        and scenario.edit is None
+    ):
+        raise ValueError(f"scenario {scenario_name} has no fault to inject")
     run_id = f"{time.strftime('%Y%m%d-%H%M%S')}-{scenario_name}-{uuid.uuid4().hex[:4]}"
     telemetry_dir = telemetry_root / run_id
     bootstrap(target_repo)

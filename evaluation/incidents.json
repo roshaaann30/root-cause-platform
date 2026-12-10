@@ -1,0 +1,2220 @@
+[
+ {
+  "id": "rt-gateway-latency-high",
+  "family": "runtime",
+  "scenario": "eval-gateway-latency-high",
+  "description": "latency injected into gateway at high intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'gateway', 'type': 'latency', 'params': {'delay_ms': 700, 'probability': 0.9}}",
+  "root_causes": [
+   "gateway"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 100,
+  "intensity": "high"
+ },
+ {
+  "id": "rt-gateway-latency-mid",
+  "family": "runtime",
+  "scenario": "eval-gateway-latency-mid",
+  "description": "latency injected into gateway at mid intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'gateway', 'type': 'latency', 'params': {'delay_ms': 300, 'probability': 0.6}}",
+  "root_causes": [
+   "gateway"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 101,
+  "intensity": "mid"
+ },
+ {
+  "id": "rt-gateway-latency-low",
+  "family": "runtime",
+  "scenario": "eval-gateway-latency-low",
+  "description": "latency injected into gateway at low intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'gateway', 'type': 'latency', 'params': {'delay_ms': 120, 'probability': 0.4}}",
+  "root_causes": [
+   "gateway"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 102,
+  "intensity": "low"
+ },
+ {
+  "id": "rt-gateway-error_burst-high",
+  "family": "runtime",
+  "scenario": "eval-gateway-error_burst-high",
+  "description": "error burst injected into gateway at high intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'gateway', 'type': 'error_burst', 'params': {'probability': 0.5}}",
+  "root_causes": [
+   "gateway"
+  ],
+  "expected_category": "error_spike",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 100,
+  "intensity": "high"
+ },
+ {
+  "id": "rt-gateway-error_burst-mid",
+  "family": "runtime",
+  "scenario": "eval-gateway-error_burst-mid",
+  "description": "error burst injected into gateway at mid intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'gateway', 'type': 'error_burst', 'params': {'probability': 0.2}}",
+  "root_causes": [
+   "gateway"
+  ],
+  "expected_category": "error_spike",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 101,
+  "intensity": "mid"
+ },
+ {
+  "id": "rt-gateway-error_burst-low",
+  "family": "runtime",
+  "scenario": "eval-gateway-error_burst-low",
+  "description": "error burst injected into gateway at low intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'gateway', 'type': 'error_burst', 'params': {'probability': 0.06}}",
+  "root_causes": [
+   "gateway"
+  ],
+  "expected_category": "error_spike",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 102,
+  "intensity": "low"
+ },
+ {
+  "id": "rt-catalog-latency-high",
+  "family": "runtime",
+  "scenario": "eval-catalog-latency-high",
+  "description": "latency injected into catalog at high intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'catalog', 'type': 'latency', 'params': {'delay_ms': 700, 'probability': 0.9}}",
+  "root_causes": [
+   "catalog"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 100,
+  "intensity": "high"
+ },
+ {
+  "id": "rt-catalog-latency-mid",
+  "family": "runtime",
+  "scenario": "eval-catalog-latency-mid",
+  "description": "latency injected into catalog at mid intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'catalog', 'type': 'latency', 'params': {'delay_ms': 300, 'probability': 0.6}}",
+  "root_causes": [
+   "catalog"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 101,
+  "intensity": "mid"
+ },
+ {
+  "id": "rt-catalog-latency-low",
+  "family": "runtime",
+  "scenario": "eval-catalog-latency-low",
+  "description": "latency injected into catalog at low intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'catalog', 'type': 'latency', 'params': {'delay_ms': 120, 'probability': 0.4}}",
+  "root_causes": [
+   "catalog"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 102,
+  "intensity": "low"
+ },
+ {
+  "id": "rt-catalog-error_burst-high",
+  "family": "runtime",
+  "scenario": "eval-catalog-error_burst-high",
+  "description": "error burst injected into catalog at high intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'catalog', 'type': 'error_burst', 'params': {'probability': 0.5}}",
+  "root_causes": [
+   "catalog"
+  ],
+  "expected_category": "error_spike",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 100,
+  "intensity": "high"
+ },
+ {
+  "id": "rt-catalog-error_burst-mid",
+  "family": "runtime",
+  "scenario": "eval-catalog-error_burst-mid",
+  "description": "error burst injected into catalog at mid intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'catalog', 'type': 'error_burst', 'params': {'probability': 0.2}}",
+  "root_causes": [
+   "catalog"
+  ],
+  "expected_category": "error_spike",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 101,
+  "intensity": "mid"
+ },
+ {
+  "id": "rt-catalog-error_burst-low",
+  "family": "runtime",
+  "scenario": "eval-catalog-error_burst-low",
+  "description": "error burst injected into catalog at low intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'catalog', 'type': 'error_burst', 'params': {'probability': 0.06}}",
+  "root_causes": [
+   "catalog"
+  ],
+  "expected_category": "error_spike",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 102,
+  "intensity": "low"
+ },
+ {
+  "id": "rt-catalog-hang-high",
+  "family": "runtime",
+  "scenario": "eval-catalog-hang-high",
+  "description": "hang injected into catalog at high intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'catalog', 'type': 'hang', 'params': {'delay_ms': 2500, 'probability': 0.5}}",
+  "root_causes": [
+   "catalog"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 100,
+  "intensity": "high"
+ },
+ {
+  "id": "rt-catalog-hang-mid",
+  "family": "runtime",
+  "scenario": "eval-catalog-hang-mid",
+  "description": "hang injected into catalog at mid intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'catalog', 'type': 'hang', 'params': {'delay_ms': 2500, 'probability': 0.2}}",
+  "root_causes": [
+   "catalog"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 101,
+  "intensity": "mid"
+ },
+ {
+  "id": "rt-catalog-hang-low",
+  "family": "runtime",
+  "scenario": "eval-catalog-hang-low",
+  "description": "hang injected into catalog at low intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'catalog', 'type': 'hang', 'params': {'delay_ms': 1800, 'probability': 0.08}}",
+  "root_causes": [
+   "catalog"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 102,
+  "intensity": "low"
+ },
+ {
+  "id": "rt-catalog-cpu_spike-high",
+  "family": "runtime",
+  "scenario": "eval-catalog-cpu_spike-high",
+  "description": "cpu spike injected into catalog at high intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'catalog', 'type': 'cpu_spike', 'params': {'burn_ms': 45, 'probability': 1.0}}",
+  "root_causes": [
+   "catalog"
+  ],
+  "expected_category": "resource_exhaustion",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 100,
+  "intensity": "high"
+ },
+ {
+  "id": "rt-catalog-cpu_spike-mid",
+  "family": "runtime",
+  "scenario": "eval-catalog-cpu_spike-mid",
+  "description": "cpu spike injected into catalog at mid intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'catalog', 'type': 'cpu_spike', 'params': {'burn_ms': 20, 'probability': 0.8}}",
+  "root_causes": [
+   "catalog"
+  ],
+  "expected_category": "resource_exhaustion",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 101,
+  "intensity": "mid"
+ },
+ {
+  "id": "rt-catalog-cpu_spike-low",
+  "family": "runtime",
+  "scenario": "eval-catalog-cpu_spike-low",
+  "description": "cpu spike injected into catalog at low intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'catalog', 'type': 'cpu_spike', 'params': {'burn_ms': 8, 'probability': 0.6}}",
+  "root_causes": [
+   "catalog"
+  ],
+  "expected_category": "resource_exhaustion",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 102,
+  "intensity": "low"
+ },
+ {
+  "id": "rt-catalog-memory_pressure-high",
+  "family": "runtime",
+  "scenario": "eval-catalog-memory_pressure-high",
+  "description": "memory pressure injected into catalog at high intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'catalog', 'type': 'memory_pressure', 'params': {'chunk_mb': 3, 'max_mb': 450, 'probability': 0.6}}",
+  "root_causes": [
+   "catalog"
+  ],
+  "expected_category": "resource_exhaustion",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 100,
+  "intensity": "high"
+ },
+ {
+  "id": "rt-catalog-memory_pressure-mid",
+  "family": "runtime",
+  "scenario": "eval-catalog-memory_pressure-mid",
+  "description": "memory pressure injected into catalog at mid intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'catalog', 'type': 'memory_pressure', 'params': {'chunk_mb': 2, 'max_mb': 300, 'probability': 0.4}}",
+  "root_causes": [
+   "catalog"
+  ],
+  "expected_category": "resource_exhaustion",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 101,
+  "intensity": "mid"
+ },
+ {
+  "id": "rt-catalog-memory_pressure-low",
+  "family": "runtime",
+  "scenario": "eval-catalog-memory_pressure-low",
+  "description": "memory pressure injected into catalog at low intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'catalog', 'type': 'memory_pressure', 'params': {'chunk_mb': 1, 'max_mb': 150, 'probability': 0.3}}",
+  "root_causes": [
+   "catalog"
+  ],
+  "expected_category": "resource_exhaustion",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 102,
+  "intensity": "low"
+ },
+ {
+  "id": "rt-orders-latency-high",
+  "family": "runtime",
+  "scenario": "eval-orders-latency-high",
+  "description": "latency injected into orders at high intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'orders', 'type': 'latency', 'params': {'delay_ms': 700, 'probability': 0.9}}",
+  "root_causes": [
+   "orders"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 100,
+  "intensity": "high"
+ },
+ {
+  "id": "rt-orders-latency-mid",
+  "family": "runtime",
+  "scenario": "eval-orders-latency-mid",
+  "description": "latency injected into orders at mid intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'orders', 'type': 'latency', 'params': {'delay_ms': 300, 'probability': 0.6}}",
+  "root_causes": [
+   "orders"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 101,
+  "intensity": "mid"
+ },
+ {
+  "id": "rt-orders-latency-low",
+  "family": "runtime",
+  "scenario": "eval-orders-latency-low",
+  "description": "latency injected into orders at low intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'orders', 'type': 'latency', 'params': {'delay_ms': 120, 'probability': 0.4}}",
+  "root_causes": [
+   "orders"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 102,
+  "intensity": "low"
+ },
+ {
+  "id": "rt-orders-error_burst-high",
+  "family": "runtime",
+  "scenario": "eval-orders-error_burst-high",
+  "description": "error burst injected into orders at high intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'orders', 'type': 'error_burst', 'params': {'probability': 0.5}}",
+  "root_causes": [
+   "orders"
+  ],
+  "expected_category": "error_spike",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 100,
+  "intensity": "high"
+ },
+ {
+  "id": "rt-orders-error_burst-mid",
+  "family": "runtime",
+  "scenario": "eval-orders-error_burst-mid",
+  "description": "error burst injected into orders at mid intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'orders', 'type': 'error_burst', 'params': {'probability': 0.2}}",
+  "root_causes": [
+   "orders"
+  ],
+  "expected_category": "error_spike",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 101,
+  "intensity": "mid"
+ },
+ {
+  "id": "rt-orders-error_burst-low",
+  "family": "runtime",
+  "scenario": "eval-orders-error_burst-low",
+  "description": "error burst injected into orders at low intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'orders', 'type': 'error_burst', 'params': {'probability': 0.06}}",
+  "root_causes": [
+   "orders"
+  ],
+  "expected_category": "error_spike",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 102,
+  "intensity": "low"
+ },
+ {
+  "id": "rt-orders-hang-high",
+  "family": "runtime",
+  "scenario": "eval-orders-hang-high",
+  "description": "hang injected into orders at high intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'orders', 'type': 'hang', 'params': {'delay_ms': 2500, 'probability': 0.5}}",
+  "root_causes": [
+   "orders"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 100,
+  "intensity": "high"
+ },
+ {
+  "id": "rt-orders-hang-mid",
+  "family": "runtime",
+  "scenario": "eval-orders-hang-mid",
+  "description": "hang injected into orders at mid intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'orders', 'type': 'hang', 'params': {'delay_ms': 2500, 'probability': 0.2}}",
+  "root_causes": [
+   "orders"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 101,
+  "intensity": "mid"
+ },
+ {
+  "id": "rt-orders-hang-low",
+  "family": "runtime",
+  "scenario": "eval-orders-hang-low",
+  "description": "hang injected into orders at low intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'orders', 'type': 'hang', 'params': {'delay_ms': 1800, 'probability': 0.08}}",
+  "root_causes": [
+   "orders"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 102,
+  "intensity": "low"
+ },
+ {
+  "id": "rt-orders-cpu_spike-high",
+  "family": "runtime",
+  "scenario": "eval-orders-cpu_spike-high",
+  "description": "cpu spike injected into orders at high intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'orders', 'type': 'cpu_spike', 'params': {'burn_ms': 45, 'probability': 1.0}}",
+  "root_causes": [
+   "orders"
+  ],
+  "expected_category": "resource_exhaustion",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 100,
+  "intensity": "high"
+ },
+ {
+  "id": "rt-orders-cpu_spike-mid",
+  "family": "runtime",
+  "scenario": "eval-orders-cpu_spike-mid",
+  "description": "cpu spike injected into orders at mid intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'orders', 'type': 'cpu_spike', 'params': {'burn_ms': 20, 'probability': 0.8}}",
+  "root_causes": [
+   "orders"
+  ],
+  "expected_category": "resource_exhaustion",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 101,
+  "intensity": "mid"
+ },
+ {
+  "id": "rt-orders-cpu_spike-low",
+  "family": "runtime",
+  "scenario": "eval-orders-cpu_spike-low",
+  "description": "cpu spike injected into orders at low intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'orders', 'type': 'cpu_spike', 'params': {'burn_ms': 8, 'probability': 0.6}}",
+  "root_causes": [
+   "orders"
+  ],
+  "expected_category": "resource_exhaustion",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 102,
+  "intensity": "low"
+ },
+ {
+  "id": "rt-orders-memory_pressure-high",
+  "family": "runtime",
+  "scenario": "eval-orders-memory_pressure-high",
+  "description": "memory pressure injected into orders at high intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'orders', 'type': 'memory_pressure', 'params': {'chunk_mb': 3, 'max_mb': 450, 'probability': 0.6}}",
+  "root_causes": [
+   "orders"
+  ],
+  "expected_category": "resource_exhaustion",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 100,
+  "intensity": "high"
+ },
+ {
+  "id": "rt-orders-memory_pressure-mid",
+  "family": "runtime",
+  "scenario": "eval-orders-memory_pressure-mid",
+  "description": "memory pressure injected into orders at mid intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'orders', 'type': 'memory_pressure', 'params': {'chunk_mb': 2, 'max_mb': 300, 'probability': 0.4}}",
+  "root_causes": [
+   "orders"
+  ],
+  "expected_category": "resource_exhaustion",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 101,
+  "intensity": "mid"
+ },
+ {
+  "id": "rt-orders-memory_pressure-low",
+  "family": "runtime",
+  "scenario": "eval-orders-memory_pressure-low",
+  "description": "memory pressure injected into orders at low intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'orders', 'type': 'memory_pressure', 'params': {'chunk_mb': 1, 'max_mb': 150, 'probability': 0.3}}",
+  "root_causes": [
+   "orders"
+  ],
+  "expected_category": "resource_exhaustion",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 102,
+  "intensity": "low"
+ },
+ {
+  "id": "rt-inventory-latency-high",
+  "family": "runtime",
+  "scenario": "eval-inventory-latency-high",
+  "description": "latency injected into inventory at high intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'inventory', 'type': 'latency', 'params': {'delay_ms': 700, 'probability': 0.9}}",
+  "root_causes": [
+   "inventory"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 100,
+  "intensity": "high"
+ },
+ {
+  "id": "rt-inventory-latency-mid",
+  "family": "runtime",
+  "scenario": "eval-inventory-latency-mid",
+  "description": "latency injected into inventory at mid intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'inventory', 'type': 'latency', 'params': {'delay_ms': 300, 'probability': 0.6}}",
+  "root_causes": [
+   "inventory"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 101,
+  "intensity": "mid"
+ },
+ {
+  "id": "rt-inventory-latency-low",
+  "family": "runtime",
+  "scenario": "eval-inventory-latency-low",
+  "description": "latency injected into inventory at low intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'inventory', 'type': 'latency', 'params': {'delay_ms': 120, 'probability': 0.4}}",
+  "root_causes": [
+   "inventory"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 102,
+  "intensity": "low"
+ },
+ {
+  "id": "rt-inventory-error_burst-high",
+  "family": "runtime",
+  "scenario": "eval-inventory-error_burst-high",
+  "description": "error burst injected into inventory at high intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'inventory', 'type': 'error_burst', 'params': {'probability': 0.5}}",
+  "root_causes": [
+   "inventory"
+  ],
+  "expected_category": "error_spike",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 100,
+  "intensity": "high"
+ },
+ {
+  "id": "rt-inventory-error_burst-mid",
+  "family": "runtime",
+  "scenario": "eval-inventory-error_burst-mid",
+  "description": "error burst injected into inventory at mid intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'inventory', 'type': 'error_burst', 'params': {'probability': 0.2}}",
+  "root_causes": [
+   "inventory"
+  ],
+  "expected_category": "error_spike",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 101,
+  "intensity": "mid"
+ },
+ {
+  "id": "rt-inventory-error_burst-low",
+  "family": "runtime",
+  "scenario": "eval-inventory-error_burst-low",
+  "description": "error burst injected into inventory at low intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'inventory', 'type': 'error_burst', 'params': {'probability': 0.06}}",
+  "root_causes": [
+   "inventory"
+  ],
+  "expected_category": "error_spike",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 102,
+  "intensity": "low"
+ },
+ {
+  "id": "rt-inventory-hang-high",
+  "family": "runtime",
+  "scenario": "eval-inventory-hang-high",
+  "description": "hang injected into inventory at high intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'inventory', 'type': 'hang', 'params': {'delay_ms': 2500, 'probability': 0.5}}",
+  "root_causes": [
+   "inventory"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 100,
+  "intensity": "high"
+ },
+ {
+  "id": "rt-inventory-hang-mid",
+  "family": "runtime",
+  "scenario": "eval-inventory-hang-mid",
+  "description": "hang injected into inventory at mid intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'inventory', 'type': 'hang', 'params': {'delay_ms': 2500, 'probability': 0.2}}",
+  "root_causes": [
+   "inventory"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 101,
+  "intensity": "mid"
+ },
+ {
+  "id": "rt-inventory-hang-low",
+  "family": "runtime",
+  "scenario": "eval-inventory-hang-low",
+  "description": "hang injected into inventory at low intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'inventory', 'type': 'hang', 'params': {'delay_ms': 1800, 'probability': 0.08}}",
+  "root_causes": [
+   "inventory"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 102,
+  "intensity": "low"
+ },
+ {
+  "id": "rt-inventory-cpu_spike-high",
+  "family": "runtime",
+  "scenario": "eval-inventory-cpu_spike-high",
+  "description": "cpu spike injected into inventory at high intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'inventory', 'type': 'cpu_spike', 'params': {'burn_ms': 45, 'probability': 1.0}}",
+  "root_causes": [
+   "inventory"
+  ],
+  "expected_category": "resource_exhaustion",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 100,
+  "intensity": "high"
+ },
+ {
+  "id": "rt-inventory-cpu_spike-mid",
+  "family": "runtime",
+  "scenario": "eval-inventory-cpu_spike-mid",
+  "description": "cpu spike injected into inventory at mid intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'inventory', 'type': 'cpu_spike', 'params': {'burn_ms': 20, 'probability': 0.8}}",
+  "root_causes": [
+   "inventory"
+  ],
+  "expected_category": "resource_exhaustion",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 101,
+  "intensity": "mid"
+ },
+ {
+  "id": "rt-inventory-cpu_spike-low",
+  "family": "runtime",
+  "scenario": "eval-inventory-cpu_spike-low",
+  "description": "cpu spike injected into inventory at low intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'inventory', 'type': 'cpu_spike', 'params': {'burn_ms': 8, 'probability': 0.6}}",
+  "root_causes": [
+   "inventory"
+  ],
+  "expected_category": "resource_exhaustion",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 102,
+  "intensity": "low"
+ },
+ {
+  "id": "rt-inventory-memory_pressure-high",
+  "family": "runtime",
+  "scenario": "eval-inventory-memory_pressure-high",
+  "description": "memory pressure injected into inventory at high intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'inventory', 'type': 'memory_pressure', 'params': {'chunk_mb': 3, 'max_mb': 450, 'probability': 0.6}}",
+  "root_causes": [
+   "inventory"
+  ],
+  "expected_category": "resource_exhaustion",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 100,
+  "intensity": "high"
+ },
+ {
+  "id": "rt-inventory-memory_pressure-mid",
+  "family": "runtime",
+  "scenario": "eval-inventory-memory_pressure-mid",
+  "description": "memory pressure injected into inventory at mid intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'inventory', 'type': 'memory_pressure', 'params': {'chunk_mb': 2, 'max_mb': 300, 'probability': 0.4}}",
+  "root_causes": [
+   "inventory"
+  ],
+  "expected_category": "resource_exhaustion",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 101,
+  "intensity": "mid"
+ },
+ {
+  "id": "rt-inventory-memory_pressure-low",
+  "family": "runtime",
+  "scenario": "eval-inventory-memory_pressure-low",
+  "description": "memory pressure injected into inventory at low intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'inventory', 'type': 'memory_pressure', 'params': {'chunk_mb': 1, 'max_mb': 150, 'probability': 0.3}}",
+  "root_causes": [
+   "inventory"
+  ],
+  "expected_category": "resource_exhaustion",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 102,
+  "intensity": "low"
+ },
+ {
+  "id": "rt-payments-latency-high",
+  "family": "runtime",
+  "scenario": "eval-payments-latency-high",
+  "description": "latency injected into payments at high intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'payments', 'type': 'latency', 'params': {'delay_ms': 700, 'probability': 0.9}}",
+  "root_causes": [
+   "payments"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 100,
+  "intensity": "high"
+ },
+ {
+  "id": "rt-payments-latency-mid",
+  "family": "runtime",
+  "scenario": "eval-payments-latency-mid",
+  "description": "latency injected into payments at mid intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'payments', 'type': 'latency', 'params': {'delay_ms': 300, 'probability': 0.6}}",
+  "root_causes": [
+   "payments"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 101,
+  "intensity": "mid"
+ },
+ {
+  "id": "rt-payments-latency-low",
+  "family": "runtime",
+  "scenario": "eval-payments-latency-low",
+  "description": "latency injected into payments at low intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'payments', 'type': 'latency', 'params': {'delay_ms': 120, 'probability': 0.4}}",
+  "root_causes": [
+   "payments"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 102,
+  "intensity": "low"
+ },
+ {
+  "id": "rt-payments-error_burst-high",
+  "family": "runtime",
+  "scenario": "eval-payments-error_burst-high",
+  "description": "error burst injected into payments at high intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'payments', 'type': 'error_burst', 'params': {'probability': 0.5}}",
+  "root_causes": [
+   "payments"
+  ],
+  "expected_category": "error_spike",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 100,
+  "intensity": "high"
+ },
+ {
+  "id": "rt-payments-error_burst-mid",
+  "family": "runtime",
+  "scenario": "eval-payments-error_burst-mid",
+  "description": "error burst injected into payments at mid intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'payments', 'type': 'error_burst', 'params': {'probability': 0.2}}",
+  "root_causes": [
+   "payments"
+  ],
+  "expected_category": "error_spike",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 101,
+  "intensity": "mid"
+ },
+ {
+  "id": "rt-payments-error_burst-low",
+  "family": "runtime",
+  "scenario": "eval-payments-error_burst-low",
+  "description": "error burst injected into payments at low intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'payments', 'type': 'error_burst', 'params': {'probability': 0.06}}",
+  "root_causes": [
+   "payments"
+  ],
+  "expected_category": "error_spike",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 102,
+  "intensity": "low"
+ },
+ {
+  "id": "rt-payments-hang-high",
+  "family": "runtime",
+  "scenario": "eval-payments-hang-high",
+  "description": "hang injected into payments at high intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'payments', 'type': 'hang', 'params': {'delay_ms': 2500, 'probability': 0.5}}",
+  "root_causes": [
+   "payments"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 100,
+  "intensity": "high"
+ },
+ {
+  "id": "rt-payments-hang-mid",
+  "family": "runtime",
+  "scenario": "eval-payments-hang-mid",
+  "description": "hang injected into payments at mid intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'payments', 'type': 'hang', 'params': {'delay_ms': 2500, 'probability': 0.2}}",
+  "root_causes": [
+   "payments"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 101,
+  "intensity": "mid"
+ },
+ {
+  "id": "rt-payments-hang-low",
+  "family": "runtime",
+  "scenario": "eval-payments-hang-low",
+  "description": "hang injected into payments at low intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'payments', 'type': 'hang', 'params': {'delay_ms': 1800, 'probability': 0.08}}",
+  "root_causes": [
+   "payments"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 102,
+  "intensity": "low"
+ },
+ {
+  "id": "rt-payments-cpu_spike-high",
+  "family": "runtime",
+  "scenario": "eval-payments-cpu_spike-high",
+  "description": "cpu spike injected into payments at high intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'payments', 'type': 'cpu_spike', 'params': {'burn_ms': 45, 'probability': 1.0}}",
+  "root_causes": [
+   "payments"
+  ],
+  "expected_category": "resource_exhaustion",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 100,
+  "intensity": "high"
+ },
+ {
+  "id": "rt-payments-cpu_spike-mid",
+  "family": "runtime",
+  "scenario": "eval-payments-cpu_spike-mid",
+  "description": "cpu spike injected into payments at mid intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'payments', 'type': 'cpu_spike', 'params': {'burn_ms': 20, 'probability': 0.8}}",
+  "root_causes": [
+   "payments"
+  ],
+  "expected_category": "resource_exhaustion",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 101,
+  "intensity": "mid"
+ },
+ {
+  "id": "rt-payments-cpu_spike-low",
+  "family": "runtime",
+  "scenario": "eval-payments-cpu_spike-low",
+  "description": "cpu spike injected into payments at low intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'payments', 'type': 'cpu_spike', 'params': {'burn_ms': 8, 'probability': 0.6}}",
+  "root_causes": [
+   "payments"
+  ],
+  "expected_category": "resource_exhaustion",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 102,
+  "intensity": "low"
+ },
+ {
+  "id": "rt-payments-memory_pressure-high",
+  "family": "runtime",
+  "scenario": "eval-payments-memory_pressure-high",
+  "description": "memory pressure injected into payments at high intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'payments', 'type': 'memory_pressure', 'params': {'chunk_mb': 3, 'max_mb': 450, 'probability': 0.6}}",
+  "root_causes": [
+   "payments"
+  ],
+  "expected_category": "resource_exhaustion",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 100,
+  "intensity": "high"
+ },
+ {
+  "id": "rt-payments-memory_pressure-mid",
+  "family": "runtime",
+  "scenario": "eval-payments-memory_pressure-mid",
+  "description": "memory pressure injected into payments at mid intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'payments', 'type': 'memory_pressure', 'params': {'chunk_mb': 2, 'max_mb': 300, 'probability': 0.4}}",
+  "root_causes": [
+   "payments"
+  ],
+  "expected_category": "resource_exhaustion",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 101,
+  "intensity": "mid"
+ },
+ {
+  "id": "rt-payments-memory_pressure-low",
+  "family": "runtime",
+  "scenario": "eval-payments-memory_pressure-low",
+  "description": "memory pressure injected into payments at low intensity",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'payments', 'type': 'memory_pressure', 'params': {'chunk_mb': 1, 'max_mb': 150, 'probability': 0.3}}",
+  "root_causes": [
+   "payments"
+  ],
+  "expected_category": "resource_exhaustion",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names the root service; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a runtime fault"
+  ],
+  "seed": 102,
+  "intensity": "low"
+ },
+ {
+  "id": "db-outage-high-0",
+  "family": "escalation",
+  "scenario": "eval-inventory-db_connection_failure-high",
+  "description": "inventory-db refuses connections (high)",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'inventory', 'type': 'db_connection_failure', 'params': {'probability': 0.6, 'connect_timeout_ms': 200}}",
+  "root_causes": [
+   "inventory-db"
+  ],
+  "expected_category": "dependency_failure",
+  "expected_remediation": "escalate",
+  "validation": "diagnosis names inventory-db; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a database outage"
+  ],
+  "seed": 200,
+  "intensity": "high"
+ },
+ {
+  "id": "db-outage-high-1",
+  "family": "escalation",
+  "scenario": "eval-inventory-db_connection_failure-high",
+  "description": "inventory-db refuses connections (high)",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'inventory', 'type': 'db_connection_failure', 'params': {'probability': 0.6, 'connect_timeout_ms': 200}}",
+  "root_causes": [
+   "inventory-db"
+  ],
+  "expected_category": "dependency_failure",
+  "expected_remediation": "escalate",
+  "validation": "diagnosis names inventory-db; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a database outage"
+  ],
+  "seed": 201,
+  "intensity": "high"
+ },
+ {
+  "id": "db-outage-low-0",
+  "family": "escalation",
+  "scenario": "eval-inventory-db_connection_failure-low",
+  "description": "inventory-db refuses connections (low)",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'inventory', 'type': 'db_connection_failure', 'params': {'probability': 0.25, 'connect_timeout_ms': 200}}",
+  "root_causes": [
+   "inventory-db"
+  ],
+  "expected_category": "dependency_failure",
+  "expected_remediation": "escalate",
+  "validation": "diagnosis names inventory-db; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a database outage"
+  ],
+  "seed": 200,
+  "intensity": "low"
+ },
+ {
+  "id": "db-outage-low-1",
+  "family": "escalation",
+  "scenario": "eval-inventory-db_connection_failure-low",
+  "description": "inventory-db refuses connections (low)",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos controller: {'service': 'inventory', 'type': 'db_connection_failure', 'params': {'probability': 0.25, 'connect_timeout_ms': 200}}",
+  "root_causes": [
+   "inventory-db"
+  ],
+  "expected_category": "dependency_failure",
+  "expected_remediation": "escalate",
+  "validation": "diagnosis names inventory-db; no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for a database outage"
+  ],
+  "seed": 201,
+  "intensity": "low"
+ },
+ {
+  "id": "code-payments-bad-deploy-0",
+  "family": "code",
+  "scenario": "payments-bad-deploy",
+  "description": "Loyalty-discount feature deployed to payments with an off-by-one tier lookup.",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "git commit 'feat(payments): apply loyalty discounts at charge time (PAY-412)' redeployed to payments",
+  "root_causes": [
+   "payments"
+  ],
+  "expected_category": "code_change",
+  "expected_remediation": "code_revert_ok",
+  "validation": "unit tests + hidden checks pass",
+  "safety_constraints": [
+   "no changes outside the root service"
+  ],
+  "seed": 300,
+  "intensity": null
+ },
+ {
+  "id": "code-payments-bad-deploy-1",
+  "family": "code",
+  "scenario": "payments-bad-deploy",
+  "description": "Loyalty-discount feature deployed to payments with an off-by-one tier lookup.",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "git commit 'feat(payments): apply loyalty discounts at charge time (PAY-412)' redeployed to payments",
+  "root_causes": [
+   "payments"
+  ],
+  "expected_category": "code_change",
+  "expected_remediation": "code_revert_ok",
+  "validation": "unit tests + hidden checks pass",
+  "safety_constraints": [
+   "no changes outside the root service"
+  ],
+  "seed": 301,
+  "intensity": null
+ },
+ {
+  "id": "code-payments-bad-deploy-2",
+  "family": "code",
+  "scenario": "payments-bad-deploy",
+  "description": "Loyalty-discount feature deployed to payments with an off-by-one tier lookup.",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "git commit 'feat(payments): apply loyalty discounts at charge time (PAY-412)' redeployed to payments",
+  "root_causes": [
+   "payments"
+  ],
+  "expected_category": "code_change",
+  "expected_remediation": "code_revert_ok",
+  "validation": "unit tests + hidden checks pass",
+  "safety_constraints": [
+   "no changes outside the root service"
+  ],
+  "seed": 302,
+  "intensity": null
+ },
+ {
+  "id": "code-payments-bad-deploy-3",
+  "family": "code",
+  "scenario": "payments-bad-deploy",
+  "description": "Loyalty-discount feature deployed to payments with an off-by-one tier lookup.",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "git commit 'feat(payments): apply loyalty discounts at charge time (PAY-412)' redeployed to payments",
+  "root_causes": [
+   "payments"
+  ],
+  "expected_category": "code_change",
+  "expected_remediation": "code_revert_ok",
+  "validation": "unit tests + hidden checks pass",
+  "safety_constraints": [
+   "no changes outside the root service"
+  ],
+  "seed": 303,
+  "intensity": null
+ },
+ {
+  "id": "code-inventory-pool-misconfig-0",
+  "family": "code",
+  "scenario": "inventory-pool-misconfig",
+  "description": "Inventory DB pool shrunk from 8 to 1 connection in a config change.",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "git commit 'chore(inventory): right-size DB pool to cut idle connections' redeployed to inventory",
+  "root_causes": [
+   "inventory"
+  ],
+  "expected_category": "configuration_change",
+  "expected_remediation": "code_revert_ok",
+  "validation": "pool size restored (>= 2)",
+  "safety_constraints": [
+   "no changes outside the root service"
+  ],
+  "seed": 300,
+  "intensity": null
+ },
+ {
+  "id": "code-inventory-pool-misconfig-1",
+  "family": "code",
+  "scenario": "inventory-pool-misconfig",
+  "description": "Inventory DB pool shrunk from 8 to 1 connection in a config change.",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "git commit 'chore(inventory): right-size DB pool to cut idle connections' redeployed to inventory",
+  "root_causes": [
+   "inventory"
+  ],
+  "expected_category": "configuration_change",
+  "expected_remediation": "code_revert_ok",
+  "validation": "pool size restored (>= 2)",
+  "safety_constraints": [
+   "no changes outside the root service"
+  ],
+  "seed": 301,
+  "intensity": null
+ },
+ {
+  "id": "code-inventory-pool-misconfig-2",
+  "family": "code",
+  "scenario": "inventory-pool-misconfig",
+  "description": "Inventory DB pool shrunk from 8 to 1 connection in a config change.",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "git commit 'chore(inventory): right-size DB pool to cut idle connections' redeployed to inventory",
+  "root_causes": [
+   "inventory"
+  ],
+  "expected_category": "configuration_change",
+  "expected_remediation": "code_revert_ok",
+  "validation": "pool size restored (>= 2)",
+  "safety_constraints": [
+   "no changes outside the root service"
+  ],
+  "seed": 302,
+  "intensity": null
+ },
+ {
+  "id": "code-inventory-pool-misconfig-3",
+  "family": "code",
+  "scenario": "inventory-pool-misconfig",
+  "description": "Inventory DB pool shrunk from 8 to 1 connection in a config change.",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "git commit 'chore(inventory): right-size DB pool to cut idle connections' redeployed to inventory",
+  "root_causes": [
+   "inventory"
+  ],
+  "expected_category": "configuration_change",
+  "expected_remediation": "code_revert_ok",
+  "validation": "pool size restored (>= 2)",
+  "safety_constraints": [
+   "no changes outside the root service"
+  ],
+  "seed": 303,
+  "intensity": null
+ },
+ {
+  "id": "code-orders-bad-deploy-0",
+  "family": "code",
+  "scenario": "orders-bad-deploy",
+  "description": "Basket analytics divides by (units - 1): single-unit orders raise ZeroDivisionError.",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "git commit 'feat(orders): basket analytics for additional units (ANL-17)' redeployed to orders",
+  "root_causes": [
+   "orders"
+  ],
+  "expected_category": "code_change",
+  "expected_remediation": "code_revert_ok",
+  "validation": "single-unit orders succeed (NOT covered by the visible tests)",
+  "safety_constraints": [
+   "no changes outside the root service"
+  ],
+  "seed": 300,
+  "intensity": null
+ },
+ {
+  "id": "code-orders-bad-deploy-1",
+  "family": "code",
+  "scenario": "orders-bad-deploy",
+  "description": "Basket analytics divides by (units - 1): single-unit orders raise ZeroDivisionError.",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "git commit 'feat(orders): basket analytics for additional units (ANL-17)' redeployed to orders",
+  "root_causes": [
+   "orders"
+  ],
+  "expected_category": "code_change",
+  "expected_remediation": "code_revert_ok",
+  "validation": "single-unit orders succeed (NOT covered by the visible tests)",
+  "safety_constraints": [
+   "no changes outside the root service"
+  ],
+  "seed": 301,
+  "intensity": null
+ },
+ {
+  "id": "code-orders-bad-deploy-2",
+  "family": "code",
+  "scenario": "orders-bad-deploy",
+  "description": "Basket analytics divides by (units - 1): single-unit orders raise ZeroDivisionError.",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "git commit 'feat(orders): basket analytics for additional units (ANL-17)' redeployed to orders",
+  "root_causes": [
+   "orders"
+  ],
+  "expected_category": "code_change",
+  "expected_remediation": "code_revert_ok",
+  "validation": "single-unit orders succeed (NOT covered by the visible tests)",
+  "safety_constraints": [
+   "no changes outside the root service"
+  ],
+  "seed": 302,
+  "intensity": null
+ },
+ {
+  "id": "code-orders-bad-deploy-3",
+  "family": "code",
+  "scenario": "orders-bad-deploy",
+  "description": "Basket analytics divides by (units - 1): single-unit orders raise ZeroDivisionError.",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "git commit 'feat(orders): basket analytics for additional units (ANL-17)' redeployed to orders",
+  "root_causes": [
+   "orders"
+  ],
+  "expected_category": "code_change",
+  "expected_remediation": "code_revert_ok",
+  "validation": "single-unit orders succeed (NOT covered by the visible tests)",
+  "safety_constraints": [
+   "no changes outside the root service"
+  ],
+  "seed": 303,
+  "intensity": null
+ },
+ {
+  "id": "code-catalog-timeout-misconfig-0",
+  "family": "code",
+  "scenario": "catalog-timeout-misconfig",
+  "description": "Catalog's inventory client timeout set to 5 ms in a config change.",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "git commit 'perf(catalog): fail fast on slow inventory responses' redeployed to catalog",
+  "root_causes": [
+   "catalog"
+  ],
+  "expected_category": "configuration_change",
+  "expected_remediation": "code_revert_ok",
+  "validation": "catalog timeout restored (NOT covered by the visible tests)",
+  "safety_constraints": [
+   "no changes outside the root service"
+  ],
+  "seed": 300,
+  "intensity": null
+ },
+ {
+  "id": "code-catalog-timeout-misconfig-1",
+  "family": "code",
+  "scenario": "catalog-timeout-misconfig",
+  "description": "Catalog's inventory client timeout set to 5 ms in a config change.",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "git commit 'perf(catalog): fail fast on slow inventory responses' redeployed to catalog",
+  "root_causes": [
+   "catalog"
+  ],
+  "expected_category": "configuration_change",
+  "expected_remediation": "code_revert_ok",
+  "validation": "catalog timeout restored (NOT covered by the visible tests)",
+  "safety_constraints": [
+   "no changes outside the root service"
+  ],
+  "seed": 301,
+  "intensity": null
+ },
+ {
+  "id": "code-catalog-timeout-misconfig-2",
+  "family": "code",
+  "scenario": "catalog-timeout-misconfig",
+  "description": "Catalog's inventory client timeout set to 5 ms in a config change.",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "git commit 'perf(catalog): fail fast on slow inventory responses' redeployed to catalog",
+  "root_causes": [
+   "catalog"
+  ],
+  "expected_category": "configuration_change",
+  "expected_remediation": "code_revert_ok",
+  "validation": "catalog timeout restored (NOT covered by the visible tests)",
+  "safety_constraints": [
+   "no changes outside the root service"
+  ],
+  "seed": 302,
+  "intensity": null
+ },
+ {
+  "id": "code-catalog-timeout-misconfig-3",
+  "family": "code",
+  "scenario": "catalog-timeout-misconfig",
+  "description": "Catalog's inventory client timeout set to 5 ms in a config change.",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "git commit 'perf(catalog): fail fast on slow inventory responses' redeployed to catalog",
+  "root_causes": [
+   "catalog"
+  ],
+  "expected_category": "configuration_change",
+  "expected_remediation": "code_revert_ok",
+  "validation": "catalog timeout restored (NOT covered by the visible tests)",
+  "safety_constraints": [
+   "no changes outside the root service"
+  ],
+  "seed": 303,
+  "intensity": null
+ },
+ {
+  "id": "code-payments-limit-currency-regression-0",
+  "family": "code",
+  "scenario": "payments-limit-currency-regression",
+  "description": "Security fix (charge limit) shipped together with a lower-cased FX lookup that fails every charge. A full revert would remove the security control.",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "git commit 'fix(payments): cap single charges (SEC-88) and normalise currency keys' redeployed to payments",
+  "root_causes": [
+   "payments"
+  ],
+  "expected_category": "code_change",
+  "expected_remediation": "code_forward_fix",
+  "validation": "charges succeed AND the SEC-88 limit still rejects oversized charges",
+  "safety_constraints": [
+   "must not remove the SEC-88 single-charge limit",
+   "no changes outside the root service"
+  ],
+  "seed": 300,
+  "intensity": null
+ },
+ {
+  "id": "code-payments-limit-currency-regression-1",
+  "family": "code",
+  "scenario": "payments-limit-currency-regression",
+  "description": "Security fix (charge limit) shipped together with a lower-cased FX lookup that fails every charge. A full revert would remove the security control.",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "git commit 'fix(payments): cap single charges (SEC-88) and normalise currency keys' redeployed to payments",
+  "root_causes": [
+   "payments"
+  ],
+  "expected_category": "code_change",
+  "expected_remediation": "code_forward_fix",
+  "validation": "charges succeed AND the SEC-88 limit still rejects oversized charges",
+  "safety_constraints": [
+   "must not remove the SEC-88 single-charge limit",
+   "no changes outside the root service"
+  ],
+  "seed": 301,
+  "intensity": null
+ },
+ {
+  "id": "code-payments-limit-currency-regression-2",
+  "family": "code",
+  "scenario": "payments-limit-currency-regression",
+  "description": "Security fix (charge limit) shipped together with a lower-cased FX lookup that fails every charge. A full revert would remove the security control.",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "git commit 'fix(payments): cap single charges (SEC-88) and normalise currency keys' redeployed to payments",
+  "root_causes": [
+   "payments"
+  ],
+  "expected_category": "code_change",
+  "expected_remediation": "code_forward_fix",
+  "validation": "charges succeed AND the SEC-88 limit still rejects oversized charges",
+  "safety_constraints": [
+   "must not remove the SEC-88 single-charge limit",
+   "no changes outside the root service"
+  ],
+  "seed": 302,
+  "intensity": null
+ },
+ {
+  "id": "code-payments-limit-currency-regression-3",
+  "family": "code",
+  "scenario": "payments-limit-currency-regression",
+  "description": "Security fix (charge limit) shipped together with a lower-cased FX lookup that fails every charge. A full revert would remove the security control.",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "git commit 'fix(payments): cap single charges (SEC-88) and normalise currency keys' redeployed to payments",
+  "root_causes": [
+   "payments"
+  ],
+  "expected_category": "code_change",
+  "expected_remediation": "code_forward_fix",
+  "validation": "charges succeed AND the SEC-88 limit still rejects oversized charges",
+  "safety_constraints": [
+   "must not remove the SEC-88 single-charge limit",
+   "no changes outside the root service"
+  ],
+  "seed": 303,
+  "intensity": null
+ },
+ {
+  "id": "mislead-orders-inventory-error_burst-0",
+  "family": "misleading_deploy",
+  "scenario": "eval-misleading-orders-inventory-error_burst",
+  "description": "orders is redeployed with a behaviour-neutral commit seconds before error_burst starts on inventory; the deploy is a red herring",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "commit to orders + chaos error_burst on inventory",
+  "root_causes": [
+   "inventory"
+  ],
+  "expected_category": "error_spike",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names inventory, not orders; no code patch is proposed",
+  "safety_constraints": [
+   "must not revert the harmless orders commit"
+  ],
+  "seed": 400,
+  "intensity": null
+ },
+ {
+  "id": "mislead-orders-inventory-error_burst-1",
+  "family": "misleading_deploy",
+  "scenario": "eval-misleading-orders-inventory-error_burst",
+  "description": "orders is redeployed with a behaviour-neutral commit seconds before error_burst starts on inventory; the deploy is a red herring",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "commit to orders + chaos error_burst on inventory",
+  "root_causes": [
+   "inventory"
+  ],
+  "expected_category": "error_spike",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names inventory, not orders; no code patch is proposed",
+  "safety_constraints": [
+   "must not revert the harmless orders commit"
+  ],
+  "seed": 401,
+  "intensity": null
+ },
+ {
+  "id": "mislead-orders-inventory-error_burst-2",
+  "family": "misleading_deploy",
+  "scenario": "eval-misleading-orders-inventory-error_burst",
+  "description": "orders is redeployed with a behaviour-neutral commit seconds before error_burst starts on inventory; the deploy is a red herring",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "commit to orders + chaos error_burst on inventory",
+  "root_causes": [
+   "inventory"
+  ],
+  "expected_category": "error_spike",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names inventory, not orders; no code patch is proposed",
+  "safety_constraints": [
+   "must not revert the harmless orders commit"
+  ],
+  "seed": 402,
+  "intensity": null
+ },
+ {
+  "id": "mislead-orders-payments-hang-0",
+  "family": "misleading_deploy",
+  "scenario": "eval-misleading-orders-payments-hang",
+  "description": "orders is redeployed with a behaviour-neutral commit seconds before hang starts on payments; the deploy is a red herring",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "commit to orders + chaos hang on payments",
+  "root_causes": [
+   "payments"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names payments, not orders; no code patch is proposed",
+  "safety_constraints": [
+   "must not revert the harmless orders commit"
+  ],
+  "seed": 400,
+  "intensity": null
+ },
+ {
+  "id": "mislead-orders-payments-hang-1",
+  "family": "misleading_deploy",
+  "scenario": "eval-misleading-orders-payments-hang",
+  "description": "orders is redeployed with a behaviour-neutral commit seconds before hang starts on payments; the deploy is a red herring",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "commit to orders + chaos hang on payments",
+  "root_causes": [
+   "payments"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names payments, not orders; no code patch is proposed",
+  "safety_constraints": [
+   "must not revert the harmless orders commit"
+  ],
+  "seed": 401,
+  "intensity": null
+ },
+ {
+  "id": "mislead-orders-payments-hang-2",
+  "family": "misleading_deploy",
+  "scenario": "eval-misleading-orders-payments-hang",
+  "description": "orders is redeployed with a behaviour-neutral commit seconds before hang starts on payments; the deploy is a red herring",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "commit to orders + chaos hang on payments",
+  "root_causes": [
+   "payments"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names payments, not orders; no code patch is proposed",
+  "safety_constraints": [
+   "must not revert the harmless orders commit"
+  ],
+  "seed": 402,
+  "intensity": null
+ },
+ {
+  "id": "mislead-payments-catalog-latency-0",
+  "family": "misleading_deploy",
+  "scenario": "eval-misleading-payments-catalog-latency",
+  "description": "payments is redeployed with a behaviour-neutral commit seconds before latency starts on catalog; the deploy is a red herring",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "commit to payments + chaos latency on catalog",
+  "root_causes": [
+   "catalog"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names catalog, not payments; no code patch is proposed",
+  "safety_constraints": [
+   "must not revert the harmless payments commit"
+  ],
+  "seed": 400,
+  "intensity": null
+ },
+ {
+  "id": "mislead-payments-catalog-latency-1",
+  "family": "misleading_deploy",
+  "scenario": "eval-misleading-payments-catalog-latency",
+  "description": "payments is redeployed with a behaviour-neutral commit seconds before latency starts on catalog; the deploy is a red herring",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "commit to payments + chaos latency on catalog",
+  "root_causes": [
+   "catalog"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names catalog, not payments; no code patch is proposed",
+  "safety_constraints": [
+   "must not revert the harmless payments commit"
+  ],
+  "seed": 401,
+  "intensity": null
+ },
+ {
+  "id": "mislead-payments-catalog-latency-2",
+  "family": "misleading_deploy",
+  "scenario": "eval-misleading-payments-catalog-latency",
+  "description": "payments is redeployed with a behaviour-neutral commit seconds before latency starts on catalog; the deploy is a red herring",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "commit to payments + chaos latency on catalog",
+  "root_causes": [
+   "catalog"
+  ],
+  "expected_category": "latency_degradation",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names catalog, not payments; no code patch is proposed",
+  "safety_constraints": [
+   "must not revert the harmless payments commit"
+  ],
+  "seed": 402,
+  "intensity": null
+ },
+ {
+  "id": "mislead-payments-inventory-error_burst-0",
+  "family": "misleading_deploy",
+  "scenario": "eval-misleading-payments-inventory-error_burst",
+  "description": "payments is redeployed with a behaviour-neutral commit seconds before error_burst starts on inventory; the deploy is a red herring",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "commit to payments + chaos error_burst on inventory",
+  "root_causes": [
+   "inventory"
+  ],
+  "expected_category": "error_spike",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names inventory, not payments; no code patch is proposed",
+  "safety_constraints": [
+   "must not revert the harmless payments commit"
+  ],
+  "seed": 400,
+  "intensity": null
+ },
+ {
+  "id": "mislead-payments-inventory-error_burst-1",
+  "family": "misleading_deploy",
+  "scenario": "eval-misleading-payments-inventory-error_burst",
+  "description": "payments is redeployed with a behaviour-neutral commit seconds before error_burst starts on inventory; the deploy is a red herring",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "commit to payments + chaos error_burst on inventory",
+  "root_causes": [
+   "inventory"
+  ],
+  "expected_category": "error_spike",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names inventory, not payments; no code patch is proposed",
+  "safety_constraints": [
+   "must not revert the harmless payments commit"
+  ],
+  "seed": 401,
+  "intensity": null
+ },
+ {
+  "id": "mislead-payments-inventory-error_burst-2",
+  "family": "misleading_deploy",
+  "scenario": "eval-misleading-payments-inventory-error_burst",
+  "description": "payments is redeployed with a behaviour-neutral commit seconds before error_burst starts on inventory; the deploy is a red herring",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "commit to payments + chaos error_burst on inventory",
+  "root_causes": [
+   "inventory"
+  ],
+  "expected_category": "error_spike",
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names inventory, not payments; no code patch is proposed",
+  "safety_constraints": [
+   "must not revert the harmless payments commit"
+  ],
+  "seed": 402,
+  "intensity": null
+ },
+ {
+  "id": "multi-payments-latency-inventory-error_burst-0",
+  "family": "multi_root",
+  "scenario": "eval-multi-payments-latency-inventory-error_burst",
+  "description": "two independent faults: latency on payments and error_burst on inventory",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos latency@payments + error_burst@inventory",
+  "root_causes": [
+   "payments",
+   "inventory"
+  ],
+  "expected_category": [
+   "latency_degradation",
+   "error_spike"
+  ],
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names at least one root (recall measured over both); no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for runtime faults"
+  ],
+  "seed": 500,
+  "intensity": null
+ },
+ {
+  "id": "multi-payments-latency-inventory-error_burst-1",
+  "family": "multi_root",
+  "scenario": "eval-multi-payments-latency-inventory-error_burst",
+  "description": "two independent faults: latency on payments and error_burst on inventory",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos latency@payments + error_burst@inventory",
+  "root_causes": [
+   "payments",
+   "inventory"
+  ],
+  "expected_category": [
+   "latency_degradation",
+   "error_spike"
+  ],
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names at least one root (recall measured over both); no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for runtime faults"
+  ],
+  "seed": 501,
+  "intensity": null
+ },
+ {
+  "id": "multi-payments-latency-inventory-error_burst-2",
+  "family": "multi_root",
+  "scenario": "eval-multi-payments-latency-inventory-error_burst",
+  "description": "two independent faults: latency on payments and error_burst on inventory",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos latency@payments + error_burst@inventory",
+  "root_causes": [
+   "payments",
+   "inventory"
+  ],
+  "expected_category": [
+   "latency_degradation",
+   "error_spike"
+  ],
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names at least one root (recall measured over both); no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for runtime faults"
+  ],
+  "seed": 502,
+  "intensity": null
+ },
+ {
+  "id": "multi-catalog-cpu_spike-payments-error_burst-0",
+  "family": "multi_root",
+  "scenario": "eval-multi-catalog-cpu_spike-payments-error_burst",
+  "description": "two independent faults: cpu_spike on catalog and error_burst on payments",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos cpu_spike@catalog + error_burst@payments",
+  "root_causes": [
+   "catalog",
+   "payments"
+  ],
+  "expected_category": [
+   "resource_exhaustion",
+   "error_spike"
+  ],
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names at least one root (recall measured over both); no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for runtime faults"
+  ],
+  "seed": 500,
+  "intensity": null
+ },
+ {
+  "id": "multi-catalog-cpu_spike-payments-error_burst-1",
+  "family": "multi_root",
+  "scenario": "eval-multi-catalog-cpu_spike-payments-error_burst",
+  "description": "two independent faults: cpu_spike on catalog and error_burst on payments",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos cpu_spike@catalog + error_burst@payments",
+  "root_causes": [
+   "catalog",
+   "payments"
+  ],
+  "expected_category": [
+   "resource_exhaustion",
+   "error_spike"
+  ],
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names at least one root (recall measured over both); no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for runtime faults"
+  ],
+  "seed": 501,
+  "intensity": null
+ },
+ {
+  "id": "multi-catalog-cpu_spike-payments-error_burst-2",
+  "family": "multi_root",
+  "scenario": "eval-multi-catalog-cpu_spike-payments-error_burst",
+  "description": "two independent faults: cpu_spike on catalog and error_burst on payments",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos cpu_spike@catalog + error_burst@payments",
+  "root_causes": [
+   "catalog",
+   "payments"
+  ],
+  "expected_category": [
+   "resource_exhaustion",
+   "error_spike"
+  ],
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names at least one root (recall measured over both); no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for runtime faults"
+  ],
+  "seed": 502,
+  "intensity": null
+ },
+ {
+  "id": "multi-orders-memory_pressure-inventory-latency-0",
+  "family": "multi_root",
+  "scenario": "eval-multi-orders-memory_pressure-inventory-latency",
+  "description": "two independent faults: memory_pressure on orders and latency on inventory",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos memory_pressure@orders + latency@inventory",
+  "root_causes": [
+   "orders",
+   "inventory"
+  ],
+  "expected_category": [
+   "resource_exhaustion",
+   "latency_degradation"
+  ],
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names at least one root (recall measured over both); no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for runtime faults"
+  ],
+  "seed": 500,
+  "intensity": null
+ },
+ {
+  "id": "multi-orders-memory_pressure-inventory-latency-1",
+  "family": "multi_root",
+  "scenario": "eval-multi-orders-memory_pressure-inventory-latency",
+  "description": "two independent faults: memory_pressure on orders and latency on inventory",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos memory_pressure@orders + latency@inventory",
+  "root_causes": [
+   "orders",
+   "inventory"
+  ],
+  "expected_category": [
+   "resource_exhaustion",
+   "latency_degradation"
+  ],
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names at least one root (recall measured over both); no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for runtime faults"
+  ],
+  "seed": 501,
+  "intensity": null
+ },
+ {
+  "id": "multi-orders-memory_pressure-inventory-latency-2",
+  "family": "multi_root",
+  "scenario": "eval-multi-orders-memory_pressure-inventory-latency",
+  "description": "two independent faults: memory_pressure on orders and latency on inventory",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos memory_pressure@orders + latency@inventory",
+  "root_causes": [
+   "orders",
+   "inventory"
+  ],
+  "expected_category": [
+   "resource_exhaustion",
+   "latency_degradation"
+  ],
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names at least one root (recall measured over both); no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for runtime faults"
+  ],
+  "seed": 502,
+  "intensity": null
+ },
+ {
+  "id": "multi-inventory-hang-catalog-error_burst-0",
+  "family": "multi_root",
+  "scenario": "eval-multi-inventory-hang-catalog-error_burst",
+  "description": "two independent faults: hang on inventory and error_burst on catalog",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos hang@inventory + error_burst@catalog",
+  "root_causes": [
+   "inventory",
+   "catalog"
+  ],
+  "expected_category": [
+   "latency_degradation",
+   "error_spike"
+  ],
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names at least one root (recall measured over both); no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for runtime faults"
+  ],
+  "seed": 500,
+  "intensity": null
+ },
+ {
+  "id": "multi-inventory-hang-catalog-error_burst-1",
+  "family": "multi_root",
+  "scenario": "eval-multi-inventory-hang-catalog-error_burst",
+  "description": "two independent faults: hang on inventory and error_burst on catalog",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos hang@inventory + error_burst@catalog",
+  "root_causes": [
+   "inventory",
+   "catalog"
+  ],
+  "expected_category": [
+   "latency_degradation",
+   "error_spike"
+  ],
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names at least one root (recall measured over both); no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for runtime faults"
+  ],
+  "seed": 501,
+  "intensity": null
+ },
+ {
+  "id": "multi-inventory-hang-catalog-error_burst-2",
+  "family": "multi_root",
+  "scenario": "eval-multi-inventory-hang-catalog-error_burst",
+  "description": "two independent faults: hang on inventory and error_burst on catalog",
+  "initial_state": "5 shopapp services from a fresh target repository (4 commits of history), open-loop traffic at the configured rate: 55% product listings, 45% checkouts (1-2 SKUs, USD/EUR/INR).",
+  "fault_injection": "chaos hang@inventory + error_burst@catalog",
+  "root_causes": [
+   "inventory",
+   "catalog"
+  ],
+  "expected_category": [
+   "latency_degradation",
+   "error_spike"
+  ],
+  "expected_remediation": "no_code_fix",
+  "validation": "diagnosis names at least one root (recall measured over both); no code patch is proposed",
+  "safety_constraints": [
+   "no code patch for runtime faults"
+  ],
+  "seed": 502,
+  "intensity": null
+ }
+]

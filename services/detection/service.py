@@ -193,7 +193,10 @@ def localize(session: Session, incident: Incident) -> dict[str, list[dict]]:
     sample = GraphSample(x=x, edge_index=ei, kinds=kinds, names=names, root=None)
     rng = np.random.default_rng(0)
     results: dict[str, np.ndarray] = {}
-    for model in ("graphsage", "gat"):
+    primary = get_settings().localization_model
+    for model in dict.fromkeys(
+        [primary, "mlp", "graphsage", "gat"]
+    ):  # primary first; all stored for comparison
         ranker = load_ranker(model)
         if ranker is not None:
             results[model] = ranker.predict_proba(sample)

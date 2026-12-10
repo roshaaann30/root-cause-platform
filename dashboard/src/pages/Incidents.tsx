@@ -123,7 +123,7 @@ function IncidentDetailView({ id }: { id: number }) {
         </Panel>
 
         <div className="grid gap-5 xl:grid-cols-2">
-          <Panel title="Suspected origin" aside={<span className="text-[12.5px] text-ink-3">fault probability from GraphSAGE</span>}>
+          <Panel title="Suspected origin" aside={<span className="text-[12.5px] text-ink-3">fault probability from {(data.primary_localization_method ?? "mlp").toUpperCase()}</span>}>
             <Ranking data={data} />
           </Panel>
           <Panel title="Changes before the incident">
@@ -225,9 +225,10 @@ function TimelineChart({ data, metric }: { data: IncidentDetail; metric: "error_
 }
 
 function Ranking({ data }: { data: IncidentDetail }) {
-  const primary = data.localization.graphsage ?? Object.values(data.localization)[0];
+  const primaryKey = data.primary_localization_method ?? "mlp";
+  const primary = data.localization[primaryKey] ?? Object.values(data.localization)[0];
   if (!primary) return <p className="text-ink-2">Localization has not run for this incident.</p>;
-  const others = Object.entries(data.localization).filter(([k]) => k !== "graphsage");
+  const others = Object.entries(data.localization).filter(([k]) => k !== primaryKey);
   return (
     <div>
       <ol className="space-y-2">

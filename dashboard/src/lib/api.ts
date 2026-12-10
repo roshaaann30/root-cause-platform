@@ -45,6 +45,7 @@ export interface IncidentDetail extends IncidentBrief {
   summary: Record<string, unknown>;
   anomalies: Anomaly[];
   localization: Record<string, Ranked[]>;
+  primary_localization_method?: string;
   series: Record<string, SeriesPoint[]>;
   deployments: { service: string; commit: string; deployed_at: string }[];
   investigations: Investigation[];
