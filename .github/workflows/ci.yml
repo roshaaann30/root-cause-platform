@@ -1,39 +1,214 @@
 name: ci
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+# Least privilege by default; jobs that need more ask for it explicitly.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  UV_FROZEN: "1"            # never re-resolve: install exactly what uv.lock pins
+  PYTHON_VERSION: "3.12"
+  IMAGE: ghcr.io/${{ github.repository }}/platform
 
 jobs:
-  python:
-    runs-on: ubuntu-latest
+  # ------------------------------------------------------------------ quality gates --
+  python-quality:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with: { python-version: "${{ env.PYTHON_VERSION }}", enable-cache: true }
+      - name: lockfile is in sync with pyproject.toml
+        run: uv lock --check
+      - run: uv sync --all-extras
+      - name: formatting
+        run: uv run ruff format --check .
+      - name: lint
+        run: uv run ruff check .
+      - name: type check
+        run: uv run mypy rcp services ml
+
+  python-tests:
+    runs-on: ubuntu-24.04
+    needs: python-quality
     services:
       postgres:
         image: postgres:16
-        env: { POSTGRES_USER: rcp, POSTGRES_PASSWORD: rcp, POSTGRES_DB: rcp }
+        env: { POSTGRES_USER: rcp, POSTGRES_PASSWORD: ci-only-password, POSTGRES_DB: rcp }
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      RCP_DATABASE_URL: postgresql+psycopg://rcp:ci-only-password@localhost:5432/rcp
+      # integration tests create an isolated database per run and apply the real migrations
+      RCP_TEST_DATABASE_URL: postgresql+psycopg://rcp:ci-only-password@localhost:5432/postgres
+      RCP_REQUIRE_POSTGRES: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12", cache: pip }
-      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
-      - run: pip install -e ".[ml,dev]"
-      - run: ruff check .
-      - run: mypy rcp services ml
-      - name: migrations apply cleanly and match the models
-        env: { RCP_DATABASE_URL: "postgresql+psycopg://rcp:rcp@localhost:5432/rcp" }
-        run: alembic upgrade head && alembic check
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with: { python-version: "${{ env.PYTHON_VERSION }}", enable-cache: true }
+      - run: uv sync --all-extras
+      - name: migrations apply, match the models and round-trip
+        run: |
+          uv run alembic upgrade head
+          uv run alembic check
+          uv run alembic downgrade base
+          uv run alembic upgrade head
       - name: shopapp tests
-        run: cd microservices && python -m pytest tests -q
-      - name: platform unit + integration tests (namespace sandbox needs root)
-        run: sudo -E env "PATH=$PATH" python -m pytest tests -q
-      - name: ML smoke experiment
-        run: python -m ml.experiments.run_experiments --quick
+        run: cd microservices && ../.venv/bin/python -m pytest tests -q
+      # the namespace sandbox needs root (or unprivileged user namespaces, which Ubuntu 24.04
+      # restricts via AppArmor); the rootless-mode test then drops to an unprivileged uid itself
+      - name: platform tests on PostgreSQL, with coverage
+        run: |
+          sudo -E env "PATH=$PATH" .venv/bin/python -m pytest tests -q -rs \
+            --cov=rcp --cov=services --cov=ml --cov-report=term --cov-report=xml:coverage.xml \
+            --junitxml=pytest-results.xml
+      - name: ML smoke run and artifact verification
+        run: |
+          uv run python -m ml.experiments.run_experiments --quick --skip-ablations
+          uv run python -m rcp.cli models verify
       - name: live end-to-end scenario
-        run: sudo -E env "PATH=$PATH" python -m pytest -m e2e tests/e2e -q
+        run: sudo -E env "PATH=$PATH" .venv/bin/python -m pytest -m e2e tests/e2e -q
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with: { name: python-test-results, path: "coverage.xml\npytest-results.xml" }
 
   dashboard:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    defaults: { run: { working-directory: dashboard } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: { node-version: 22, cache: npm, cache-dependency-path: dashboard/package-lock.json }
-      - run: cd dashboard && npm ci && npm run build
+      - run: npm ci
+      - run: npx tsc -b
+      - run: npx vitest run --coverage
+      - run: npm run build
+
+  # ----------------------------------------------------------------------- security --
+  security:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { fetch-depth: 0 }   # secret scanning covers the whole history
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with: { python-version: "${{ env.PYTHON_VERSION }}" }
+      - name: dependency vulnerabilities (Python, from the hashed lock exports)
+        run: |
+          uvx pip-audit==2.10.1 --disable-pip --require-hashes -r requirements/platform-dev.txt
+          uvx pip-audit==2.10.1 --disable-pip --require-hashes -r requirements/shopapp.txt
+      - name: lock exports are current
+        run: |
+          uv export --frozen --extra ml --no-emit-project -q -o /tmp/platform.txt
+          diff <(grep -v '^#' requirements/platform.txt) <(grep -v '^#' /tmp/platform.txt)
+      - name: dependency vulnerabilities (npm)
+        run: cd dashboard && npm audit --audit-level=high
+      - name: SAST (bandit, fails on high severity)
+        run: uvx bandit==1.9.4 -r rcp services ml microservices/shopapp scripts -q --severity-level high
+      - name: secret scanning
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
+        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+      - name: licenses (no GPL/AGPL in the runtime dependency set)
+        run: |
+          uv sync --extra ml --no-dev
+          uv run --with pip-licenses==6.0.1 pip-licenses \
+            --fail-on "GPL-2.0-only;GPL-2.0-or-later;GPL-3.0-only;GPL-3.0-or-later;AGPL-3.0-only;AGPL-3.0-or-later;GNU General Public License v2 (GPLv2);GNU General Public License v3 (GPLv3);GNU Affero General Public License v3"
+      - name: Dockerfile lint
+        uses: hadolint/hadolint-action@54c9adbab1582c2ef04b2016b760714a4bfde3cf # v3.1.0
+        with: { recursive: true, dockerfile: "infrastructure/docker/*.Dockerfile", failure-threshold: warning }
+
+  codeql:
+    runs-on: ubuntu-24.04
+    permissions: { security-events: write, contents: read }
+    strategy: { matrix: { language: [python, javascript-typescript] } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: github/codeql-action/init@bd1677e6543e453c6fa94c1e3b3227af5a7d69d6 # v3
+        with: { languages: "${{ matrix.language }}" }
+      - uses: github/codeql-action/analyze@bd1677e6543e453c6fa94c1e3b3227af5a7d69d6 # v3
+
+  # --------------------------------------------------------------------- containers --
+  container:
+    runs-on: ubuntu-24.04
+    needs: [python-tests, dashboard, security]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - name: build (reproducible timestamps)
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        env: { SOURCE_DATE_EPOCH: "0" }
+        with:
+          context: .
+          file: infrastructure/docker/platform.Dockerfile
+          tags: rcp-platform:ci
+          load: true
+          push: false
+      - name: runtime checks (non-root, read-only rootfs, no capabilities)
+        run: |
+          test "$(docker run --rm --entrypoint id rcp-platform:ci -u)" = "10001"
+          docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --tmpfs /tmp --entrypoint python rcp-platform:ci -c \
+            "import os, rcp.config; assert os.geteuid() == 10001; print('ok', rcp.config.get_settings().sandbox_backend)"
+          docker run --rm --entrypoint sh rcp-platform:ci -c 'test ! -w /app && test -w /var/lib/rcp'
+          docker run --rm --entrypoint sh rcp-platform:ci -c '! env | grep -iE "password|secret|api_key=."'
+      - name: worker sandbox works as uid 10001 with only the worker seccomp profile
+        run: |
+          docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --security-opt seccomp=infrastructure/docker/seccomp-worker.json --security-opt apparmor=unconfined \
+            --tmpfs /tmp --tmpfs /var/tmp/rcp-sandbox:uid=10001,gid=10001,mode=0700 \
+            --entrypoint python rcp-platform:ci -c \
+            "from services.verification.sandbox import NamespaceSandbox; from rcp.config import get_settings; \
+             b = NamespaceSandbox(get_settings()); assert b.rootless; print(b.preflight())"
+      - name: image vulnerability scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with: { image-ref: "rcp-platform:ci", severity: "CRITICAL,HIGH", ignore-unfixed: true, exit-code: "1" }
+      - name: SBOM (SPDX)
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0
+        with: { image: "rcp-platform:ci", format: spdx-json, output-file: sbom.spdx.json, upload-artifact: true }
+
+  publish:
+    # Only for version tags. Uses the workflow's own GITHUB_TOKEN for GHCR and keyless Sigstore
+    # signing (OIDC); no long-lived registry or signing secrets are stored.
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    needs: container
+    permissions: { contents: read, packages: write, id-token: write, attestations: write }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - id: meta
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
+        with:
+          images: ${{ env.IMAGE }}
+          # immutable tags only: the exact version and the commit; no floating 'latest'
+          tags: |
+            type=semver,pattern={{version}}
+            type=sha,format=long
+      - id: build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        env: { SOURCE_DATE_EPOCH: "0" }
+        with:
+          context: .
+          file: infrastructure/docker/platform.Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: mode=max
+          sbom: true
+      - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
+      - name: sign by digest (keyless) and verify the signature
+        env: { DIGEST: "${{ steps.build.outputs.digest }}" }
+        run: |
+          cosign sign --yes "${IMAGE}@${DIGEST}"
+          cosign verify "${IMAGE}@${DIGEST}" \
+            --certificate-identity-regexp "^https://github.com/${{ github.repository }}/.github/workflows/ci.yml@refs/tags/v" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
