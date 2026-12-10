@@ -25,7 +25,7 @@ def step(s: InvestigationStep) -> dict[str, Any]:
 
 def verification(v: VerificationRun) -> dict[str, Any]:
     return {"id": v.id, "status": v.status, "sandbox": v.sandbox, "baseline": v.baseline, "patched": v.patched,
-            "verdict_reason": v.verdict_reason, "log": v.log, "duration_s": v.duration_s, "created_at": v.created_at}
+            "verdict_reason": v.verdict_reason, "checks": v.checks or {}, "log": v.log, "duration_s": v.duration_s, "created_at": v.created_at}
 
 
 def patch(p: Patch, with_log: bool = False) -> dict[str, Any]:

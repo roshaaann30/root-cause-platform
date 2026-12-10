@@ -279,7 +279,7 @@ class InvestigationRunner:
             return {"last_feedback": str(exc), "patch_attempts": 99}
         v = verify(self.repo, patch.base_commit, patch.diff, backend)
         run = VerificationRun(patch_id=patch.id, status=v.status, sandbox=v.sandbox, baseline=v.baseline,
-                              patched=v.patched, verdict_reason=v.reason, log=v.log[-60000:], duration_s=v.duration_s)
+                              patched=v.patched, verdict_reason=v.reason, checks=v.checks, log=v.log[-60000:], duration_s=v.duration_s)
         self.session.add(run)
         patch.status = "verified" if v.status == "passed" else "rejected"
         self.session.commit()

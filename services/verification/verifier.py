@@ -6,13 +6,18 @@ A patch is **verified** only if, inside the sandbox:
 1. it passes the patch policy (no test/CI files touched, bounded size, applies cleanly);
 2. every test suite runs to completion (no timeout / collection error) on the patched tree;
 3. the patched tree has zero failing tests, and at least one test ran;
-4. no test that passed on the unmodified baseline fails after the patch (no regressions).
-Anything else is **rejected**, with the failing tests returned as feedback for the next
-candidate.
+4. no test that passed on the unmodified baseline fails after the patch (no regressions);
+5. static analysis finds no blocking construct (test-runner detection, stack inspection, dynamic
+   code) on the lines the patch adds (``static_checks.py``);
+6. every hidden behavioural check passes on the patched tree, run outside pytest with test runners
+   blocked (``holdout/``). Their names and expectations are never fed back to the patch author.
+Anything else is **rejected**, with the failing visible tests returned as feedback for the next
+candidate. Layers 5 and 6 are independent: either alone rejects a test-gaming patch.
 """
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import subprocess
@@ -65,6 +70,7 @@ class Verification:
     duration_s: float
     new_failures: list[str] = field(default_factory=list)
     fixed_tests: list[str] = field(default_factory=list)
+    checks: dict[str, Any] = field(default_factory=dict)  # static analysis + hidden check results
 
 
 def changed_files(diff: str) -> list[str]:
@@ -151,11 +157,27 @@ def run_suites(backend: SandboxBackend, tree: Path) -> dict[str, SuiteResult]:
     return out
 
 
+def run_holdout(backend: SandboxBackend, tree: Path) -> dict[str, Any] | None:
+    """Run the hidden behavioural checks for ``tree`` in the sandbox. None if no suite applies."""
+    from services.verification.holdout import runner_source, suite_for
+
+    suite = suite_for(tree)
+    if suite is None:
+        return None
+    r = backend.run(tree, backend.python_cmd("-c", runner_source(), suite), timeout=180)
+    line = next((ln for ln in r.output.splitlines() if ln.startswith("RCP_HOLDOUT=")), None)
+    if line is None:
+        return {"_runner": {"status": "error", "detail": f"exit {r.returncode}, timed_out={r.timed_out}: "
+                                                         f"{r.output[-800:]}"}}
+    return json.loads(line.removeprefix("RCP_HOLDOUT="))
+
+
 def _summ(results: dict[str, SuiteResult]) -> dict[str, Any]:
     return {k: {kk: vv for kk, vv in asdict(v).items() if kk != "passing_tests"} for k, v in results.items()}
 
 
-def verify(repo: Path, base_commit: str, diff: str, backend: SandboxBackend) -> Verification:
+def verify(repo: Path, base_commit: str, diff: str, backend: SandboxBackend, *,
+           hidden_checks: bool = True) -> Verification:
     started = time.monotonic()
     problems = policy_violations(diff)
     if problems:
@@ -182,6 +204,20 @@ def verify(repo: Path, base_commit: str, diff: str, backend: SandboxBackend) -> 
         now_pass = {t for r in patched.values() for t in r.passing_tests}
         regressions = sorted(base_pass & now_fail)
         fixed = sorted(base_fail & now_pass)
+        from services.verification.static_checks import analyze, summarize
+
+        static = analyze(patch_dir, diff)
+        checks: dict[str, Any] = {"static_analysis": summarize(static)}
+        suites_green = (not any(r.timed_out for r in patched.values()) and not regressions and bool(patched)
+                        and all(r.green for r in patched.values()))
+        hidden_failed: list[str] = []
+        if suites_green and hidden_checks:
+            hp = run_holdout(backend, patch_dir)
+            if hp is not None:
+                checks["hidden_patched"] = hp
+                checks["hidden_baseline"] = run_holdout(backend, base_dir)
+                hidden_failed = sorted(k for k, v in hp.items() if v["status"] != "passed")
+        blocking = [f for f in static if f.severity == "block"]
         if any(r.timed_out for r in patched.values()):
             status, reason = "failed", "test run timed out in sandbox"
         elif regressions:
@@ -189,13 +225,23 @@ def verify(repo: Path, base_commit: str, diff: str, backend: SandboxBackend) -> 
         elif not patched or not all(r.green for r in patched.values()):
             still = sorted(now_fail)
             status, reason = "failed", f"{len(still)} test(s) still failing after patch"
+        elif blocking:
+            status = "failed"
+            reason = (f"static analysis: patch adds test-aware or environment-dependent code "
+                      f"({', '.join(sorted({f.rule for f in blocking}))})")
+        elif hidden_failed:
+            # deliberately vague: the patch author must not learn what the hidden checks test
+            status, reason = "failed", f"independent validation failed: {len(hidden_failed)} hidden check(s) did not pass"
         else:
             status = "passed"
+            n_hidden = len(checks.get("hidden_patched") or {})
             reason = (f"all {sum(r.total for r in patched.values())} tests pass; fixed {len(fixed)} test(s) that "
-                      f"failed on the baseline; no regressions")
+                      f"failed on the baseline; no regressions"
+                      + (f"; {n_hidden} hidden behavioural checks pass" if n_hidden else "")
+                      + (f"; {len(static)} static-analysis warning(s) for the reviewer" if static else ""))
         return Verification(status, reason, backend.name, _summ(baseline), _summ(patched), log_text,
                             round(time.monotonic() - started, 2), new_failures=sorted(now_fail)[:50],
-                            fixed_tests=fixed[:50])
+                            fixed_tests=fixed[:50], checks=checks)
     finally:
         backend.release(base_dir)
         backend.release(patch_dir)

@@ -253,6 +253,8 @@ class VerificationRun(Base):
     baseline: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)
     patched: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)
     verdict_reason: Mapped[str] = mapped_column(Text)
+    # static analysis findings + hidden behavioural check results (reviewer-only, never sent to the agent)
+    checks: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)
     log: Mapped[str] = mapped_column(Text, default="")
     duration_s: Mapped[float] = mapped_column(Float)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

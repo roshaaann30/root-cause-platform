@@ -89,7 +89,7 @@ def handle_verification(job: Job) -> dict[str, Any]:
         if v.status == "error":  # environment problem, not a verdict: retry later
             raise RuntimeError(v.reason)
         s.add(VerificationRun(patch_id=patch.id, status=v.status, sandbox=v.sandbox, baseline=v.baseline,
-                              patched=v.patched, verdict_reason=v.reason, log=v.log[-60000:],
+                              patched=v.patched, verdict_reason=v.reason, checks=v.checks, log=v.log[-60000:],
                               duration_s=v.duration_s))
         if patch.status in ("verified", "rejected", "proposed"):
             patch.status = "verified" if v.status == "passed" else "rejected"
