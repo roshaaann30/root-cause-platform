@@ -66,11 +66,20 @@ def load_or_generate(out_dir: Path, splits: list[SplitConfig] | None = None) -> 
     h = config_hash(splits)
     path = out_dir / f"dataset-{h}.pkl"
     if path.exists():
-        with path.open("rb") as fh:
-            return pickle.load(fh)
+        from ml.artifacts import ModelCompatibilityError, ModelIntegrityError, verify_artifact
+
+        try:
+            verify_artifact(path)  # cache is only unpickled if its sha256 matches what we wrote
+            with path.open("rb") as fh:
+                return pickle.load(fh)  # nosec B301 - sha256-verified local cache
+        except (ModelIntegrityError, ModelCompatibilityError):
+            path.unlink()  # unverifiable cache: regenerate deterministically from the seeds
     data = {cfg.name: generate_split(cfg) for cfg in splits}
     with path.open("wb") as fh:
         pickle.dump(data, fh)
+    from ml.artifacts import write_metadata
+
+    write_metadata(path, "dataset-cache", {"config_hash": h})
     meta = {
         "config_hash": h,
         "splits": [asdict(s) for s in splits],

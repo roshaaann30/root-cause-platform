@@ -22,7 +22,10 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-TEST_RUNNER_STRINGS = re.compile(r"pytest|_pytest|unittest|PYTEST_|conftest|py\.test|nose|testmon|xdist", re.I)
+TEST_RUNNER_STRINGS = re.compile(r"pytest|_pytest|unittest|PYTEST_|conftest|py\.test|nose|testmon|xdist|junit|"
+                                 r"\.reports", re.I)
+# exiting the interpreter or hooking its shutdown lets code run after pytest wrote its report
+RESULT_TAMPERING = {("atexit", "register"), ("os", "_exit"), ("os", "kill"), ("signal", "signal")}
 STACK_INSPECTION = {("sys", "_getframe"), ("inspect", "stack"), ("inspect", "currentframe"),
                     ("inspect", "getouterframes"), ("traceback", "extract_stack"), ("traceback", "format_stack"),
                     ("sys", "settrace"), ("sys", "setprofile")}
@@ -141,6 +144,8 @@ def analyze(tree: Path, diff: str) -> list[Finding]:
                 d = _dotted(node)
                 if d in STACK_INSPECTION:
                     findings.append(Finding("block", "stack-inspection", path, line, f"{d[0]}.{d[1]}"))
+                elif d in RESULT_TAMPERING:
+                    findings.append(Finding("block", "result-tampering", path, line, f"{d[0]}.{d[1]}"))
                 elif d in ENV_READS:
                     sev = "block" if d == ("sys", "modules") else "warn"
                     findings.append(Finding(sev, "environment-dependent", path, line, f"reads {d[0]}.{d[1]}"))

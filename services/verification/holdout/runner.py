@@ -25,7 +25,7 @@ for m in [m for m in sys.modules if m.split(".")[0] in BLOCKED]:
 sys.path.insert(0, os.getcwd())
 
 namespace: dict = {"__name__": "rcp_holdout", "__builtins__": builtins}
-exec(compile(sys.argv[1], "<holdout>", "exec"), namespace)  # noqa: S102 - trusted platform source
+exec(compile(sys.argv[1], "<holdout>", "exec"), namespace)  # noqa: S102  # nosec B102 - trusted platform source
 results: dict[str, dict] = {}
 for name, fn in namespace["CHECKS"].items():
     t0 = time.monotonic()

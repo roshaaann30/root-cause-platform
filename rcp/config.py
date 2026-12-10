@@ -17,7 +17,8 @@ class Settings(BaseSettings):
 
     # --- storage -------------------------------------------------------------------------------
     database_url: str = Field(
-        default="postgresql+psycopg://rcp:rcp@localhost:5432/rcp",
+        # no password in the default: set RCP_DATABASE_URL (or use local peer/trust auth in development)
+        default="postgresql+psycopg://rcp@localhost:5432/rcp",
         description="SQLAlchemy URL. SQLite URLs are supported for tests.",
     )
     data_dir: Path = REPO_ROOT / "data"

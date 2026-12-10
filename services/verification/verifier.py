@@ -116,11 +116,23 @@ def apply_patch(tree: Path, diff: str, check_only: bool = False) -> tuple[bool, 
     return r.returncode == 0, r.stderr.strip()
 
 
+MAX_JUNIT_BYTES = 5 * 1024 * 1024
+
+
+class UntrustedReportError(ValueError):
+    pass
+
+
 def _parse_junit(path: Path, suite: str) -> SuiteResult:
+    """Parse a JUnit report written inside the sandbox. The file is untrusted (code under test runs as
+    the same uid as pytest), so size and DTD/entity constructs are rejected before parsing."""
     res = SuiteResult(suite)
-    if not path.exists():
+    if not path.exists() or path.is_symlink():
         return res
-    root = ET.parse(path).getroot()
+    data = path.read_bytes()
+    if len(data) > MAX_JUNIT_BYTES or b"<!DOCTYPE" in data.upper() or b"<!ENTITY" in data.upper():
+        raise UntrustedReportError(f"{suite}: JUnit report rejected (size {len(data)} or DTD/entity present)")
+    root = ET.fromstring(data)  # nosec B314 - size-capped, DTD/entities rejected above
     for case in root.iter("testcase"):
         name = f"{case.get('classname')}::{case.get('name')}"
         if case.find("failure") is not None:
@@ -147,12 +159,19 @@ def run_suites(backend: SandboxBackend, tree: Path) -> dict[str, SuiteResult]:
         xml = f".reports/{suite}.xml"
         r = backend.run(tree, backend.python_cmd("-m", "pytest", "-q", "-p", "no:cacheprovider", path,
                                                  f"--junitxml={xml}", "--maxfail=50"))
-        res = _parse_junit(tree / xml, suite)
+        try:
+            res = _parse_junit(tree / xml, suite)
+        except (UntrustedReportError, ET.ParseError) as exc:
+            res = SuiteResult(suite, errors=1, failing_tests=[f"{suite}::<report rejected: {exc}>"])
         res.duration_s, res.timed_out = r.duration_s, r.timed_out
         res.output_tail = r.output[-4000:]
         if res.total == 0 and r.returncode != 0:
             res.errors = 1
             res.failing_tests.append(f"{suite}::<collection or runner error, exit {r.returncode}>")
+        elif not r.timed_out and (r.returncode == 0) != (res.failed == 0 and res.errors == 0):
+            # pytest's exit status and the report disagree: the report (or the exit) was tampered with
+            res.errors += 1
+            res.failing_tests.append(f"{suite}::<exit status {r.returncode} contradicts the JUnit report>")
         out[suite] = res
     return out
 

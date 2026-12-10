@@ -75,13 +75,14 @@ def ensure_partitions(session: Session, start: date, end: date, tables: tuple[st
             if name not in have:
                 lo, hi = _bounds(day)
                 stranded = session.scalar(text(
-                    f"SELECT count(*) FROM {table}_default WHERE {col} >= :lo AND {col} < :hi"), {"lo": lo, "hi": hi})
+                    f"SELECT count(*) FROM {table}_default WHERE {col} >= :lo AND {col} < :hi"),  # nosec B608 - fixed identifiers
+                    {"lo": lo, "hi": hi})
                 if stranded:
                     # rows already landed in the default partition: move them into a new table, then
                     # attach it (attaching validates that the default no longer holds that range)
                     session.execute(text(f"CREATE TABLE {name} (LIKE {table} INCLUDING DEFAULTS INCLUDING CONSTRAINTS)"))
                     session.execute(text(
-                        f"WITH moved AS (DELETE FROM {table}_default WHERE {col} >= :lo AND {col} < :hi RETURNING *) "
+                        f"WITH moved AS (DELETE FROM {table}_default WHERE {col} >= :lo AND {col} < :hi RETURNING *) "  # nosec B608
                         f"INSERT INTO {name} SELECT * FROM moved"), {"lo": lo, "hi": hi})
                     session.execute(text(f"ALTER TABLE {table} ATTACH PARTITION {name} "
                                          f"FOR VALUES FROM ('{lo}') TO ('{hi}')"))
@@ -108,7 +109,7 @@ def drop_expired(session: Session, retain_days: int, today: date | None = None) 
                 session.execute(text(f"ALTER TABLE {table} DETACH PARTITION {name}"))
                 session.execute(text(f"DROP TABLE {name}"))
                 dropped.append(name)
-        session.execute(text(f"DELETE FROM {table}_default WHERE {col} < :c"),
+        session.execute(text(f"DELETE FROM {table}_default WHERE {col} < :c"),  # nosec B608 - fixed identifiers
                         {"c": datetime(cutoff.year, cutoff.month, cutoff.day, tzinfo=UTC)})
     return dropped
 

@@ -131,10 +131,23 @@ class SandboxBackend(ABC):
     def root(self) -> Path:
         return Path(self.settings.sandbox_root)
 
+    def _check_root(self) -> None:
+        """The sandbox root sits in a shared location (/var/tmp): refuse to use it unless we own it and
+        nobody else can write to it, otherwise another local user could pre-create it and swap
+        workspace contents between snapshot and test run."""
+        self.root.mkdir(mode=0o711, parents=True, exist_ok=True)
+        st = os.lstat(self.root)
+        import stat as _stat
+
+        if _stat.S_ISLNK(st.st_mode) or not _stat.S_ISDIR(st.st_mode):
+            raise SandboxEnvironmentError(f"sandbox root {self.root} is not a real directory")
+        if st.st_uid != os.geteuid():
+            raise SandboxEnvironmentError(f"sandbox root {self.root} is owned by uid {st.st_uid}, not {os.geteuid()}")
+        if st.st_mode & 0o022:
+            os.chmod(self.root, 0o711)  # nosec B103 - traverse-only: tightens a group/world-writable root
+
     def workspace(self) -> Path:
-        self.root.mkdir(parents=True, exist_ok=True)
-        if self.root.stat().st_uid == os.geteuid():
-            os.chmod(self.root, 0o711)
+        self._check_root()
         path = self.root / uuid.uuid4().hex[:12]
         path.mkdir()
         return path
@@ -324,11 +337,16 @@ class DockerSandbox(SandboxBackend):
         return r.returncode == 0
 
     def run(self, workdir: Path, cmd: list[str], timeout: int | None = None) -> ExecResult:
-        os.chmod(workdir, 0o777)
+        if os.geteuid() == 0:
+            for root, dirs, files in os.walk(workdir):
+                for name in [*dirs, *files, ""]:
+                    os.lchown(os.path.join(root, name), NOBODY, NOBODY)
+        else:  # cannot chown: the random, unlisted workspace name inside the 0711 root is the protection
+            os.chmod(workdir, 0o777)  # nosec B103 - per-run directory, parent is traverse-only
         full = ["docker", "run", "--rm", "--network", "none", "--read-only", "--cap-drop", "ALL",
                 "--security-opt", "no-new-privileges", "--pids-limit", "256", "--cpus", "1",
                 "--memory", f"{self.settings.sandbox_memory_mb}m", "--user", f"{NOBODY}:{NOBODY}",
-                "--tmpfs", "/tmp:rw,size=256m", "-e", "HOME=/work", "-e", "SHOPAPP_TELEMETRY=0",
+                "--tmpfs", "/tmp:rw,size=256m",  # nosec B108 - private tmpfs inside the container "-e", "HOME=/work", "-e", "SHOPAPP_TELEMETRY=0",
                 "-e", "SHOPAPP_STATE_DIR=/work/.state", "-v", f"{workdir}:/work:rw", "-w", "/work",
                 self.settings.sandbox_docker_image, *cmd]
         return _run(full, timeout or self.settings.sandbox_timeout_seconds, os.setsid)

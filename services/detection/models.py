@@ -36,7 +36,7 @@ def load_detectors() -> dict[str, Detector]:
         # raises ModelIntegrityError / ModelCompatibilityError instead of loading a broken model
         verify_artifact(path)
         with path.open("rb") as fh:
-            return pickle.load(fh)  # noqa: S301 - checksum-verified artifact produced by this repo
+            return pickle.load(fh)  # noqa: S301  # nosec B301 - sha256-verified artifact (ml/artifacts.py)
     log.warning("no calibrated detectors found; using uncalibrated defaults (run `make experiments`)")
     return {d.name: d for d in (ZScoreDetector(threshold=6.0, min_consecutive=2), LatencyDetector(),
                                 ErrorRateDetector())}
