@@ -3,13 +3,15 @@
 Run with:  pytest -m e2e tests/e2e
 """
 
+import secrets
 import subprocess
 
 import pytest
 
 from rcp.config import get_settings
 from rcp.db import session_scope
-from rcp.models import Incident, Investigation, Patch
+from rcp.models import Incident, Investigation, Patch, User
+from rcp.security import create_user
 from services.orchestrator import ingest_and_detect, investigate, simulate
 from services.verification.approval import decide
 
@@ -38,7 +40,10 @@ def test_bad_deploy_is_detected_diagnosed_fixed_and_staged(monkeypatch, tmp_path
         assert inv.report["suspected_service"] == gt.root_cause == "payments"
         assert gt.commit_hash in inv.report["commit_hashes"]
         patch = db.query(Patch).filter_by(investigation_id=inv_id, status="verified").one()
-        decide(db, s.target_repo, patch.id, "approved", "e2e-test", None)
+        reviewer = db.query(User).filter_by(username="e2e-reviewer").one_or_none() or create_user(
+            db, "e2e-reviewer", secrets.token_urlsafe(18), "reviewer"
+        )
+        decide(db, s.target_repo, patch.id, "approved", reviewer, None)
         branch = patch.staging_branch
 
     # approval created a staging branch; production HEAD and working tree are untouched
@@ -55,4 +60,4 @@ def test_bad_deploy_is_detected_diagnosed_fixed_and_staged(monkeypatch, tmp_path
     log = subprocess.run(
         ["git", "-C", str(s.target_repo), "log", "-1", "--format=%B", branch], capture_output=True, text=True
     ).stdout
-    assert "Approved-by: e2e-test" in log
+    assert "Approved-by: e2e-reviewer (authenticated)" in log
