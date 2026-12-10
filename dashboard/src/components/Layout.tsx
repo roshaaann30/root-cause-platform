@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from "react-router-dom";
 import { api } from "../lib/api";
+import { useAuth } from "../lib/auth";
 import { useAsync } from "../lib/hooks";
 
 const NAV = [
@@ -13,6 +14,7 @@ const NAV = [
 
 export function Layout() {
   const health = useAsync(() => api.health(), [], 30000);
+  const { user, signOut } = useAuth();
   return (
     <div className="flex min-h-full flex-col md:flex-row">
       <aside className="flex shrink-0 flex-col bg-ink text-[#c9d2dc] md:sticky md:top-0 md:h-screen md:w-[228px]">
@@ -37,7 +39,13 @@ export function Layout() {
             </NavLink>
           ))}
         </nav>
-        <div className="mt-auto hidden border-t border-[#26354a] px-5 py-4 text-[12px] text-[#8795a5] md:block">
+        {user && (
+          <div className="mt-auto border-t border-[#26354a] px-5 py-3 text-[12px] text-[#8795a5]">
+            <div>Signed in as <span className="font-medium text-white">{user.username}</span> ({user.role})</div>
+            <button onClick={() => void signOut()} className="mt-1 text-[#c9d2dc] underline hover:text-white">Sign out</button>
+          </div>
+        )}
+        <div className="hidden border-t border-[#26354a] px-5 py-4 text-[12px] text-[#8795a5] md:block">
           {health.data ? (
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
               <dt>Agent</dt><dd className="text-[#c9d2dc]">{health.data.llm_provider === "offline" ? "offline investigator" : health.data.llm_provider}</dd>

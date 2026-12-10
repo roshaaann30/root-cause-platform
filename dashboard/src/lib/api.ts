@@ -132,7 +132,13 @@ export interface Patch {
   created_at: string;
   staging_branch: string | null;
   verifications: VerificationRun[];
-  approvals?: { decision: string; reviewer: string; comment: string | null; created_at: string }[];
+  approvals?: {
+    decision: string;
+    reviewer: string;
+    reviewer_user_id: number | null;
+    comment: string | null;
+    created_at: string;
+  }[];
 }
 
 export interface GraphData {
@@ -159,22 +165,57 @@ export interface Overview {
   traffic: { t: string; requests: number; errors: number; anomalies: number }[];
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export type Role = "viewer" | "reviewer" | "admin";
+
+export interface User {
+  id: number;
+  username: string;
+  role: Role;
+  is_active: boolean;
+}
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    detail: string,
+  ) {
+    super(`${status}: ${detail}`);
+  }
+}
+
+/** Fired when the session is missing or expired, so the app can show the sign-in screen. */
+export const UNAUTHORIZED_EVENT = "rcp:unauthorized";
+
+const SAFE = new Set(["GET", "HEAD", "OPTIONS"]);
+
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const method = (init?.method ?? "GET").toUpperCase();
   const res = await fetch(`/api${path}`, {
     ...init,
-    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+    method,
+    // the session lives in an HttpOnly cookie; JavaScript never sees the token
+    credentials: "same-origin",
+    headers: {
+      "Content-Type": "application/json",
+      ...(SAFE.has(method) ? {} : { "X-RCP-CSRF": "1" }),
+      ...(init?.headers ?? {}),
+    },
   });
   if (!res.ok) {
     let detail = res.statusText;
     try {
-      detail = (await res.json()).detail ?? detail;
+      const body = await res.json();
+      detail = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail ?? detail);
     } catch {
       /* not json */
     }
-    throw new Error(`${res.status}: ${detail}`);
+    if (res.status === 401 && path !== "/auth/login") window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+    throw new ApiError(res.status, detail);
   }
   return res.json() as Promise<T>;
 }
+
+export const canReview = (user: User | null | undefined) => user?.role === "reviewer" || user?.role === "admin";
 
 export const api = {
   overview: () => request<Overview>("/overview"),
@@ -192,8 +233,16 @@ export const api = {
   patches: () => request<Patch[]>("/patches"),
   patch: (id: number) => request<Patch>(`/patches/${id}`),
   reverify: (id: number) => request<{ status: string }>(`/patches/${id}/verify`, { method: "POST" }),
-  decide: (id: number, decision: "approve" | "decline", reviewer: string, comment: string) =>
-    request<Patch>(`/patches/${id}/${decision}`, { method: "POST", body: JSON.stringify({ reviewer, comment }) }),
+  // the reviewer is whoever is signed in: the server derives it from the session, never from the body
+  decide: (id: number, decision: "approve" | "decline", comment: string) =>
+    request<Patch>(`/patches/${id}/${decision}`, { method: "POST", body: JSON.stringify({ comment: comment || null }) }),
+  login: (username: string, password: string) =>
+    request<{ user: User; expires_at: string }>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ username, password, mode: "cookie" }),
+    }),
+  logout: () => request<{ status: string }>("/auth/logout", { method: "POST" }),
+  me: () => request<User>("/auth/me"),
   evaluation: () => request<{ offline?: any; live?: any }>("/evaluation"),
   health: () => request<{ status: string; llm_provider: string; sandbox: string }>("/health"),
 };

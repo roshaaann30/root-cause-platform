@@ -97,8 +97,9 @@ export function ErrorNote({ error }: { error?: string }) {
   return <div className="rounded-md border border-fault/40 bg-fault-soft px-3 py-2 text-[13px] text-fault">Couldn't load data: {error}</div>;
 }
 
-export function Button({ children, onClick, variant = "primary", disabled, type = "button" }: {
+export function Button({ children, onClick, variant = "primary", disabled, type = "button", title }: {
   children: ReactNode; onClick?: () => void; variant?: "primary" | "secondary" | "danger"; disabled?: boolean; type?: "button" | "submit";
+  title?: string;
 }) {
   const styles = {
     primary: "bg-signal text-white hover:bg-[#2639a8]",
@@ -106,7 +107,7 @@ export function Button({ children, onClick, variant = "primary", disabled, type 
     danger: "border border-fault/50 bg-surface text-fault hover:bg-fault-soft",
   }[variant];
   return (
-    <button type={type} disabled={disabled} onClick={onClick}
+    <button type={type} disabled={disabled} onClick={onClick} title={title}
       className={`rounded-md px-3 py-1.5 text-[13px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${styles}`}>
       {children}
     </button>

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, type Patch, type SuiteResult } from "../lib/api";
+import { api, canReview, type Patch, type SuiteResult } from "../lib/api";
+import { useAuth } from "../lib/auth";
 import { dateTime, duration, shortSha } from "../lib/format";
 import { useAsync } from "../lib/hooks";
 import { DiffView } from "../components/Diff";
@@ -114,8 +115,9 @@ function TestComparison({ baseline, patched, sandbox, seconds }: { baseline: Rec
   );
 }
 
-function ReviewPanel({ patch, onDone }: { patch: Patch; onDone: () => void }) {
-  const [reviewer, setReviewer] = useState("");
+export function ReviewPanel({ patch, onDone }: { patch: Patch; onDone: () => void }) {
+  const { user } = useAuth();
+  const allowed = canReview(user);
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -124,7 +126,7 @@ function ReviewPanel({ patch, onDone }: { patch: Patch; onDone: () => void }) {
     setBusy(true);
     setError(undefined);
     try {
-      await api.decide(patch.id, decision, reviewer.trim(), comment.trim());
+      await api.decide(patch.id, decision, comment.trim());
       onDone();
     } catch (e) {
       setError((e as Error).message);
@@ -145,11 +147,9 @@ function ReviewPanel({ patch, onDone }: { patch: Patch; onDone: () => void }) {
       ) : (
         <form onSubmit={onSubmit} className="space-y-3">
           {patch.status !== "verified" && <p className="text-[13px] text-ink-2">This patch did not pass verification, so it can only be declined.</p>}
-          <div className="grid gap-3 sm:grid-cols-[220px_1fr]">
-            <label className="text-[13px] text-ink-2">Reviewer
-              <input required value={reviewer} onChange={(e) => setReviewer(e.target.value)} placeholder="your name"
-                className="mt-1 block w-full rounded border border-line bg-surface px-2 py-1.5 text-ink" />
-            </label>
+          {!allowed && <p className="text-[13px] text-ink-2">Your role ({user?.role ?? "none"}) can view patches but not approve or decline them.</p>}
+          <p className="text-[13px] text-ink-2">Decision will be recorded as <span className="font-medium text-ink">{user?.username}</span>.</p>
+          <div className="grid gap-3">
             <label className="text-[13px] text-ink-2">Comment
               <input value={comment} onChange={(e) => setComment(e.target.value)} placeholder="optional"
                 className="mt-1 block w-full rounded border border-line bg-surface px-2 py-1.5 text-ink" />
@@ -157,9 +157,10 @@ function ReviewPanel({ patch, onDone }: { patch: Patch; onDone: () => void }) {
           </div>
           {error && <p className="text-[13px] text-fault">{error}</p>}
           <div className="flex gap-2">
-            <Button onClick={() => submit("approve")} disabled={busy || !reviewer.trim() || patch.status !== "verified"}>Approve to staging</Button>
-            <Button variant="danger" onClick={() => submit("decline")} disabled={busy || !reviewer.trim()}>Decline</Button>
-            <Button variant="secondary" onClick={() => api.reverify(patch.id).then(onDone)} disabled={busy}>Run verification again</Button>
+            <Button onClick={() => submit("approve")} disabled={busy || !allowed || patch.status !== "verified"}>Approve to staging</Button>
+            <Button variant="danger" onClick={() => submit("decline")} disabled={busy || !allowed}>Decline</Button>
+            <Button variant="secondary" onClick={() => api.reverify(patch.id).then(onDone, (e: Error) => setError(e.message))}
+              disabled={busy || !allowed}>Run verification again</Button>
           </div>
         </form>
       )}

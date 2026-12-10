@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { api, type IncidentDetail } from "../lib/api";
+import { api, canReview, type IncidentDetail } from "../lib/api";
+import { useAuth } from "../lib/auth";
 import { dateTime, ms, pct, shortSha, time } from "../lib/format";
 import { useAsync } from "../lib/hooks";
 import { EvidenceProvider, EvidenceTag } from "../components/Evidence";
@@ -60,6 +61,8 @@ export function IncidentsPage() {
 function IncidentDetailView({ id }: { id: number }) {
   const { data, error, reload } = useAsync(() => api.incident(id), [id], 4000);
   const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string>();
+  const { user } = useAuth();
   const [showLabel, setShowLabel] = useState(false);
   const [metric, setMetric] = useState<"error_rate" | "p95_ms" | "requests">("error_rate");
   const navigate = useNavigate();
@@ -69,9 +72,12 @@ function IncidentDetailView({ id }: { id: number }) {
 
   const start = async () => {
     setBusy(true);
+    setActionError(undefined);
     try {
       const r = await api.investigate(id);
       navigate(`/investigations/${r.investigation_id}`);
+    } catch (e) {
+      setActionError((e as Error).message);
     } finally {
       setBusy(false);
       reload();
@@ -94,10 +100,13 @@ function IncidentDetailView({ id }: { id: number }) {
             </div>
             <div className="flex gap-2">
               {latestInv && <Button variant="secondary" onClick={() => navigate(`/investigations/${latestInv.id}`)}>Open investigation</Button>}
-              <Button onClick={start} disabled={busy || latestInv?.status === "running"}>
+              <Button onClick={start}
+                disabled={busy || !canReview(user) || ["queued", "running", "retrying"].includes(latestInv?.status ?? "")}
+                title={canReview(user) ? undefined : "Requires the reviewer or admin role"}>
                 {latestInv ? "Investigate again" : "Investigate"}
               </Button>
             </div>
+            {actionError && <p role="alert" className="w-full text-[13px] text-fault">{actionError}</p>}
           </div>
         </section>
 
