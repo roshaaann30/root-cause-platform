@@ -66,6 +66,17 @@ def _insert_ignore(session: Session, model: type, rows: list[dict[str, Any]], ke
         session.execute(stmt)
 
 
+def _ensure_partitions_for(session: Session, stamps: list[datetime], tables: tuple[str, ...] = ("spans",)) -> None:
+    """Create the daily partitions this batch needs before inserting (no-op on SQLite)."""
+    from datetime import UTC
+
+    from rcp.partitions import ensure_partitions
+
+    if stamps:
+        days = [(s if s.tzinfo else s.replace(tzinfo=UTC)).astimezone(UTC).date() for s in stamps]
+        ensure_partitions(session, min(days), max(days), tables)
+
+
 def _relativize(text: str | None, repo: Path) -> str | None:
     if not text:
         return text
@@ -104,7 +115,10 @@ def ingest_run(session: Session, telemetry_dir: Path, repo: Path, window_seconds
         while parent is not None and parent not in kept and parent in parent_of and hops < 32:
             parent, hops = parent_of[parent], hops + 1
         r["parent_span_id"] = parent
-    _insert_ignore(session, Span, span_rows, ["span_id"])
+    _ensure_partitions_for(session, [r["start_time"] for r in span_rows])
+    # on PostgreSQL the partitioned table's unique key must include the partition column
+    span_key = ["span_id", "start_time"] if session.get_bind().dialect.name == "postgresql" else ["span_id"]
+    _insert_ignore(session, Span, span_rows, span_key)
     report.spans = len(span_rows)
 
     # --- logs (structured JSON + unstructured stdout) ---------------------------------------
@@ -119,6 +133,7 @@ def ingest_run(session: Session, telemetry_dir: Path, repo: Path, window_seconds
         for row in parse_unstructured_file(path, path.name.split(".")[0]):
             row["exception"] = _relativize(row["exception"], repo)
             log_rows.append(row)
+    _ensure_partitions_for(session, [r["ts"] for r in log_rows], tables=("logs",))
     for i in range(0, len(log_rows), CHUNK):
         session.execute(insert(LogRecord), log_rows[i : i + CHUNK])
     report.logs = len(log_rows)

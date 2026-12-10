@@ -62,6 +62,8 @@ class Dependency(Base):
 
 
 class Span(Base):
+    """Partitioned by day on PostgreSQL (``rcp/partitions.py``; physical PK ``(span_id, start_time)``)."""
+
     __tablename__ = "spans"
     __table_args__ = (
         Index("ix_spans_service_start", "service", "start_time"),
@@ -83,6 +85,9 @@ class Span(Base):
 
 
 class LogRecord(Base):
+    """Partitioned by day on PostgreSQL (``rcp/partitions.py``; physical PK ``(id, ts)``). The ORM keeps
+    ``id`` as identity: it comes from a sequence and is unique across partitions."""
+
     __tablename__ = "logs"
     __table_args__ = (Index("ix_logs_service_ts", "service", "ts"), Index("ix_logs_trace", "trace_id"))
     id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True)

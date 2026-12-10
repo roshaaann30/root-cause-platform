@@ -62,6 +62,11 @@ class Settings(BaseSettings):
     job_max_attempts: int = 3
     embedded_worker: bool = False  # dev only: run a worker thread inside the API process
 
+    # --- telemetry retention (PostgreSQL daily partitions of logs / spans) -----------------------
+    telemetry_retention_days: int = 30
+    partition_days_ahead: int = 3
+    partition_maintenance_interval_s: float = 3600.0
+
     # --- API -----------------------------------------------------------------------------------
     api_cors_origins: list[str] = ["http://localhost:5173", "http://localhost:8080"]
     auth_token_ttl_minutes: int = 480

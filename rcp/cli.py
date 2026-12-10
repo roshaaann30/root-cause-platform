@@ -34,6 +34,12 @@ def main(argv: list[str] | None = None) -> None:
     wk.add_argument("--lease", type=float, default=None, help="lease seconds (default RCP_WORKER_LEASE_SECONDS)")
     wk.add_argument("--max-jobs", type=int, default=None, help="exit after N jobs (tests / batch)")
     wk.add_argument("--poll", type=float, default=1.0)
+    parts = sub.add_parser("partitions", help="daily partitions of logs/spans (PostgreSQL)")
+    parts_sub = parts.add_subparsers(dest="partitions_cmd", required=True)
+    pm = parts_sub.add_parser("maintain", help="create upcoming partitions and drop expired ones")
+    pm.add_argument("--days-ahead", type=int, default=None)
+    pm.add_argument("--retain-days", type=int, default=None)
+    parts_sub.add_parser("status", help="partitions with estimated rows and size")
     users = sub.add_parser("users", help="manage platform accounts (no default accounts exist)")
     users_sub = users.add_subparsers(dest="users_cmd", required=True)
     uc = users_sub.add_parser("create", help="create an account; password is read from stdin or prompted")
@@ -81,6 +87,19 @@ def main(argv: list[str] | None = None) -> None:
         w.run_forever(max_jobs=args.max_jobs)
     elif args.cmd == "users":
         _users(args)
+    elif args.cmd == "partitions":
+        from rcp.db import session_scope
+        from rcp.partitions import maintain, stats
+
+        s = get_settings()
+        with session_scope() as session:
+            if args.partitions_cmd == "maintain":
+                out = maintain(session, args.days_ahead if args.days_ahead is not None else s.partition_days_ahead,
+                               args.retain_days if args.retain_days is not None else s.telemetry_retention_days)
+                print(json.dumps(out, indent=2))
+            else:
+                for st in stats(session):
+                    print(f"{st.partition:20s} rows~{st.rows_estimate:>10d}  {st.bytes / 1e6:8.2f} MB")
     elif args.cmd == "audit":
         from rcp.db import session_scope
         from rcp.security import verify_audit_chain

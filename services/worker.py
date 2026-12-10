@@ -127,6 +127,7 @@ class Worker:
         self.handlers = handlers or HANDLERS
         self.stop = threading.Event()
         self._last_reap = 0.0
+        self._last_maintenance = 0.0
         self.processed = 0
 
     def _heartbeat_loop(self, job_id: int, done: threading.Event, lost: threading.Event) -> None:
@@ -147,10 +148,26 @@ class Worker:
                 if status in ("retrying", "failed"):
                     self._sync_investigation(job_id, status)
 
+    def maintain_partitions(self) -> None:
+        from rcp.partitions import maintain
+
+        s = get_settings()
+        with SessionLocal() as session:
+            out = maintain(session, s.partition_days_ahead, s.telemetry_retention_days)
+            session.commit()
+        if out["created"] or out["dropped"]:
+            log.info("partition maintenance", extra=out)
+
     def run_once(self) -> bool:
         if time.monotonic() - self._last_reap >= self.reap_every_s:
             self._last_reap = time.monotonic()
             self.reap()
+        if time.monotonic() - self._last_maintenance >= get_settings().partition_maintenance_interval_s:
+            self._last_maintenance = time.monotonic()
+            try:
+                self.maintain_partitions()
+            except Exception:  # noqa: BLE001 - maintenance must never stop job processing
+                log.exception("partition maintenance failed")
         with SessionLocal() as s:
             job = jobs.claim(s, self.id, self.lease_s, self.kinds)
             if job is None:

@@ -44,6 +44,7 @@ from rcp.models import (
     Span,
     User,
 )
+from rcp.partitions import stats as partition_stats
 from rcp.security import (
     AuthError,
     audit,
@@ -73,6 +74,8 @@ HTTP_REQUESTS = Counter("rcp_api_requests_total", "API requests", ["route", "sta
 HTTP_LATENCY = Histogram("rcp_api_request_seconds", "API latency", ["route"])
 INVESTIGATIONS = Counter("rcp_investigations_total", "Investigations requested", ["status"])
 JOBS = Gauge("rcp_jobs", "Jobs in the durable queue by status", ["status"])
+PARTITION_BYTES = Gauge("rcp_partition_bytes", "Size of each telemetry partition", ["table", "partition"])
+PARTITION_ROWS = Gauge("rcp_partition_rows_estimate", "Estimated rows per telemetry partition", ["table", "partition"])
 
 if get_settings().embedded_worker:  # development convenience only; production runs `rcp worker`
     from services.worker import start_embedded
@@ -98,6 +101,10 @@ def metrics() -> Response:
             depth = jobs.queue_depth(s)
         for st in ("queued", "running", "retrying", "completed", "failed", "cancelled"):
             JOBS.labels(st).set(depth.get(st, 0))
+        with SessionLocal() as s:
+            for ps in partition_stats(s):
+                PARTITION_BYTES.labels(ps.table, ps.partition).set(ps.bytes)
+                PARTITION_ROWS.labels(ps.table, ps.partition).set(ps.rows_estimate)
     except Exception:  # noqa: BLE001 - metrics must not fail because the database is down
         log.warning("could not read queue depth for /metrics")
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
