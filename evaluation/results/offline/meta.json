@@ -6,5 +6,11 @@
  "rps": 25,
  "incidents": 114,
  "git_commit": "ce1e97d0bf519f13bb05e5b24eec2a471e01020f",
- "started_at": "2026-12-10T12:31:31Z"
+ "started_at": "2026-12-10T12:31:31Z",
+ "resumed": {
+  "after_incident": 91,
+  "resumed_at": "2026-12-10T15:27:08Z",
+  "resumed_git_commit": "bf3ee0536d0d84dc6af94d6ea43d202765fb4d12",
+  "note": "run paused by the user after 91 incidents and resumed; the resumed code differs only in an added OTLP file reader (no *.otlp.jsonl files exist in these runs) and evaluation scoring code"
+ }
 }

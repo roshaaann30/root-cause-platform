@@ -388,6 +388,10 @@ def list_incidents(status: str | None = None, db: Session = Depends(get_db)) -> 
     return [ser.incident_brief(i) for i in db.scalars(q)]
 
 
+SERIES_MAX_SERVICES = 12
+SERIES_TOP_RANKED = 5
+
+
 @api.get("/api/incidents/{incident_id}")
 def get_incident(incident_id: int, db: Session = Depends(get_db)) -> dict[str, Any]:
     inc = db.get(Incident, incident_id)
@@ -399,21 +403,43 @@ def get_incident(incident_id: int, db: Session = Depends(get_db)) -> dict[str, A
     }
     lo = inc.started_at - timedelta(minutes=2)
     hi = inc.started_at + timedelta(minutes=3)
+    # Only the services worth charting: affected, anomalous, and the top of the primary ranking. Returning
+    # every service made this endpoint O(services x windows) and saturated the API at 200 services
+    # (docs/LOAD_TESTING.md); a chart with more than a dozen lines is unreadable anyway.
+    primary = loc.get(get_settings().localization_model) or next(iter(loc.values()), [])
+    wanted = list(
+        dict.fromkeys(
+            [
+                *(inc.affected_services or []),
+                *(a.service for a in inc.anomalies),
+                *(r["service"] for r in primary[:SERIES_TOP_RANKED]),
+            ]
+        )
+    )[:SERIES_MAX_SERVICES]
     series: dict[str, list[dict]] = defaultdict(list)
-    for w in db.scalars(
-        select(ServiceWindow)
-        .where(ServiceWindow.window_start.between(lo, hi))
+    for row in db.execute(
+        select(
+            ServiceWindow.service,
+            ServiceWindow.window_start,
+            ServiceWindow.error_count,
+            ServiceWindow.request_count,
+            ServiceWindow.latency_p95_ms,
+            ServiceWindow.cpu_percent,
+            ServiceWindow.memory_mb,
+            ServiceWindow.deploy_event,
+        )
+        .where(ServiceWindow.window_start.between(lo, hi), ServiceWindow.service.in_(wanted))
         .order_by(ServiceWindow.window_start)
     ):
-        series[w.service].append(
+        series[row.service].append(
             {
-                "t": w.window_start,
-                "error_rate": w.error_count / max(1, w.request_count),
-                "p95_ms": w.latency_p95_ms,
-                "requests": w.request_count,
-                "cpu": w.cpu_percent,
-                "memory_mb": w.memory_mb,
-                "deploy": w.deploy_event,
+                "t": row.window_start,
+                "error_rate": row.error_count / max(1, row.request_count),
+                "p95_ms": row.latency_p95_ms,
+                "requests": row.request_count,
+                "cpu": row.cpu_percent,
+                "memory_mb": row.memory_mb,
+                "deploy": row.deploy_event,
             }
         )
     deploys = []

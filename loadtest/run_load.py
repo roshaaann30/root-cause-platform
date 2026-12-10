@@ -72,7 +72,11 @@ class Sampler(threading.Thread):
             }
             for name, pids_fn in self.groups.items():
                 cpu = rss = 0.0
-                for pid in pids_fn():
+                try:
+                    pids = pids_fn()
+                except psutil.Error:  # e.g. the API process of a previous size already exited
+                    pids = []
+                for pid in pids:
                     try:
                         p = procs.setdefault(pid, psutil.Process(pid))
                         cpu += p.cpu_percent(None)
@@ -123,7 +127,7 @@ def seed_telemetry(n: int, minutes: int, seed: int) -> dict[str, Any]:
     n_windows = minutes * 12
     fault = choose_fault(topo, rng, n_windows, "error_burst")
     fault.intensity = 0.9
-    ep = simulate_episode(topo, rng, fault, "load", confounders=False)
+    ep = simulate_episode(topo, rng, fault, "load", n_windows=n_windows, confounders=False)
     windows = ep.windows
     t_start = windows["window_start"].min().to_pydatetime()
     with session_scope() as s:
