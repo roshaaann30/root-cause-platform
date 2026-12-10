@@ -27,10 +27,15 @@ def test_rows_route_to_their_utc_day_including_midnight_boundaries(db):
     partitions.ensure_partitions(db, day - timedelta(days=1), day + timedelta(days=1))
     midnight = datetime(2031, 3, 14, tzinfo=UTC)
     ids = {}
-    for label, ts in {"before": midnight - timedelta(microseconds=1), "at": midnight,
-                      "end": midnight + timedelta(days=1) - timedelta(microseconds=1),
-                      "ist": datetime(2031, 3, 14, 3, 0, tzinfo=UTC).astimezone()}.items():
-        ids[label] = db.execute(insert(LogRecord).values(**_log(ts, label)).returning(LogRecord.id)).scalar_one()
+    for label, ts in {
+        "before": midnight - timedelta(microseconds=1),
+        "at": midnight,
+        "end": midnight + timedelta(days=1) - timedelta(microseconds=1),
+        "ist": datetime(2031, 3, 14, 3, 0, tzinfo=UTC).astimezone(),
+    }.items():
+        ids[label] = db.execute(
+            insert(LogRecord).values(**_log(ts, label)).returning(LogRecord.id)
+        ).scalar_one()
     db.commit()
     assert _partition_of(db, ids["before"]) == "logs_p20310313"
     assert _partition_of(db, ids["at"]) == "logs_p20310314"  # lower bound inclusive
@@ -57,8 +62,13 @@ def test_retention_drops_whole_old_partitions_and_keeps_recent_ones(db):
     old, recent = today - timedelta(days=40), today - timedelta(days=2)
     partitions.ensure_partitions(db, old, old)
     partitions.ensure_partitions(db, recent, recent)
-    db.execute(insert(LogRecord), [_log(datetime(old.year, old.month, old.day, 5, tzinfo=UTC), "old"),
-                                   _log(datetime(recent.year, recent.month, recent.day, 5, tzinfo=UTC), "recent")])
+    db.execute(
+        insert(LogRecord),
+        [
+            _log(datetime(old.year, old.month, old.day, 5, tzinfo=UTC), "old"),
+            _log(datetime(recent.year, recent.month, recent.day, 5, tzinfo=UTC), "recent"),
+        ],
+    )
     db.execute(insert(LogRecord).values(**_log(datetime(2001, 1, 1, tzinfo=UTC), "ancient-default")))
     db.commit()
     dropped = partitions.drop_expired(db, retain_days=30, today=today)
@@ -73,9 +83,13 @@ def test_time_window_queries_are_pruned_to_one_partition(db):
     partitions.ensure_partitions(db, day - timedelta(days=3), day + timedelta(days=3))
     db.commit()
     lo = datetime(2033, 1, 10, 1, tzinfo=UTC)
-    plan = "\n".join(r[0] for r in db.execute(text(
-        "EXPLAIN SELECT * FROM logs WHERE service = 'svc' AND ts BETWEEN :lo AND :hi"),
-        {"lo": lo, "hi": lo + timedelta(minutes=5)}))
+    plan = "\n".join(
+        r[0]
+        for r in db.execute(
+            text("EXPLAIN SELECT * FROM logs WHERE service = 'svc' AND ts BETWEEN :lo AND :hi"),
+            {"lo": lo, "hi": lo + timedelta(minutes=5)},
+        )
+    )
     scanned = {p for p in partitions.existing_partitions(db, "logs") if p in plan}
     assert scanned == {"logs_p20330110"}, plan
 
@@ -84,16 +98,32 @@ def test_spans_dedupe_on_span_id_and_start_time(db):
     from services.ingestion.pipeline import _ensure_partitions_for, _insert_ignore
 
     t0 = datetime(2034, 2, 3, 4, 5, tzinfo=UTC)
-    row = {"span_id": "abcd1234abcd1234", "trace_id": "t" * 32, "parent_span_id": None, "service": "svc",
-           "name": "GET /", "kind": "SERVER", "start_time": t0, "end_time": t0 + timedelta(milliseconds=5),
-           "duration_ms": 5.0, "status_code": "OK", "http_status": 200, "peer_service": None, "attributes": {}}
+    row = {
+        "span_id": "abcd1234abcd1234",
+        "trace_id": "t" * 32,
+        "parent_span_id": None,
+        "service": "svc",
+        "name": "GET /",
+        "kind": "SERVER",
+        "start_time": t0,
+        "end_time": t0 + timedelta(milliseconds=5),
+        "duration_ms": 5.0,
+        "status_code": "OK",
+        "http_status": 200,
+        "peer_service": None,
+        "attributes": {},
+    }
     _ensure_partitions_for(db, [t0])
     _insert_ignore(db, Span, [row, dict(row)], ["span_id", "start_time"])
     _insert_ignore(db, Span, [dict(row)], ["span_id", "start_time"])  # re-ingesting the same file
     db.commit()
     assert db.scalar(select(text("count(*)")).select_from(Span).where(Span.span_id == row["span_id"])) == 1
-    assert db.scalar(text("SELECT tableoid::regclass::text FROM spans WHERE span_id = :s"),
-                     {"s": row["span_id"]}) == "spans_p20340203"
+    assert (
+        db.scalar(
+            text("SELECT tableoid::regclass::text FROM spans WHERE span_id = :s"), {"s": row["span_id"]}
+        )
+        == "spans_p20340203"
+    )
 
 
 def test_maintain_creates_upcoming_partitions_and_reports_stats(db):

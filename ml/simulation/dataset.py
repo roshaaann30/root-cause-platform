@@ -88,7 +88,9 @@ def load_or_generate(out_dir: Path, splits: list[SplitConfig] | None = None) -> 
                 "episodes": len(eps),
                 "fault_episodes": sum(e.fault is not None for e in eps),
                 "topologies": len({e.topology.topology_id for e in eps}),
-                "fault_types": {ft: sum(1 for e in eps if e.fault and e.fault.fault_type == ft) for ft in FAULT_TYPES},
+                "fault_types": {
+                    ft: sum(1 for e in eps if e.fault and e.fault.fault_type == ft) for ft in FAULT_TYPES
+                },
                 "mean_nodes": float(np.mean([e.topology.n for e in eps])),
             }
             for name, eps in data.items()

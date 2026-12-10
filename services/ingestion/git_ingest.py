@@ -13,9 +13,7 @@ _SEP = "\x1e"
 
 
 def _git(repo: Path, *args: str) -> str:
-    return subprocess.run(
-        ["git", "-C", str(repo), *args], capture_output=True, text=True, check=True
-    ).stdout
+    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout
 
 
 def services_for_change(path: str, diff: str, known_services: set[str]) -> set[str]:

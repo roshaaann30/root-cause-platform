@@ -83,7 +83,9 @@ class OfflineInvestigator(LLMProvider):
         if probe and not traces:  # no failing requests: follow the slowest ones instead
             if need("get_slow_traces", service=probe, limit=5):
                 return self._call("get_slow_traces", service=probe, limit=5)
-            traces = [o["slowest"][0]["trace_id"] for _, o in R.get("get_slow_traces", []) if o.get("slowest")]
+            traces = [
+                o["slowest"][0]["trace_id"] for _, o in R.get("get_slow_traces", []) if o.get("slowest")
+            ]
         for t in traces[:1]:
             if need("get_trace", trace_id=t):
                 return self._call("get_trace", trace_id=t)
@@ -94,17 +96,29 @@ class OfflineInvestigator(LLMProvider):
         if dep and need("get_commit_diff", commit=dep["commit"]):
             return self._call("get_commit_diff", commit=dep["commit"])
         frame = signals["frame"]
-        if frame and need("read_source", path=frame["file"], start=max(1, frame["line"] - 12), end=frame["line"] + 8):
-            return self._call("read_source", path=frame["file"], start=max(1, frame["line"] - 12), end=frame["line"] + 8)
+        if frame and need(
+            "read_source", path=frame["file"], start=max(1, frame["line"] - 12), end=frame["line"] + 8
+        ):
+            return self._call(
+                "read_source", path=frame["file"], start=max(1, frame["line"] - 12), end=frame["line"] + 8
+            )
         report = self.build_report(R, cands, signals)
-        return ProviderResponse(text="Evidence gathered; submitting report.",
-                                tool_calls=[ToolCall(f"off-{self._n + 1}", "submit_report", report)])
+        return ProviderResponse(
+            text="Evidence gathered; submitting report.",
+            tool_calls=[ToolCall(f"off-{self._n + 1}", "submit_report", report)],
+        )
 
     # ---------------------------------------------------------------- signal fusion --
     @staticmethod
     def candidates(R) -> list[str]:
         loc = R["get_localization"][-1][1]["rankings"] if R.get("get_localization") else {}
-        weights = {"graphsage": 1.0, "gat": 0.8, "graph_deepest_anomalous": 0.7, "graph_pagerank": 0.6, "zscore_sum": 0.4}
+        weights = {
+            "graphsage": 1.0,
+            "gat": 0.8,
+            "graph_deepest_anomalous": 0.7,
+            "graph_pagerank": 0.6,
+            "zscore_sum": 0.4,
+        }
         score: dict[str, float] = defaultdict(float)
         for method, ranking in loc.items():
             for i, row in enumerate(ranking[:5]):
@@ -122,7 +136,9 @@ class OfflineInvestigator(LLMProvider):
             for g in out.get("groups", []):
                 svc, msg, exc = g["service"], g["message"], g.get("exception_tail") or ""
                 if (m := _DEP_FAIL.search(msg)) or (m := _TIMEOUT_DEP.search(msg + exc)):
-                    votes[m.group("dep")]["logs_downstream"] = votes[m.group("dep")].get("logs_downstream", 0) + 0.25
+                    votes[m.group("dep")]["logs_downstream"] = (
+                        votes[m.group("dep")].get("logs_downstream", 0) + 0.25
+                    )
                     continue
                 if m := _DB_FAIL.search(exc):
                     votes[m.group("db")]["logs_origin"] = 1.0
@@ -160,8 +176,18 @@ class OfflineInvestigator(LLMProvider):
         suspect = ranked[0] if ranked else (cands[0] if cands else None)
         frame = frames[suspect][-1] if suspect and frames.get(suspect) else None
         leader = ranked[0] if ranked else (cands[0] if cands else None)
-        return {"votes": votes, "totals": totals, "ranked": ranked, "suspect": suspect, "leader": leader,
-                "deploy": deploy, "log_refs": log_refs, "frame": frame, "hints": hints, "trace_origin": trace_origin}
+        return {
+            "votes": votes,
+            "totals": totals,
+            "ranked": ranked,
+            "suspect": suspect,
+            "leader": leader,
+            "deploy": deploy,
+            "log_refs": log_refs,
+            "frame": frame,
+            "hints": hints,
+            "trace_origin": trace_origin,
+        }
 
     def build_report(self, R, cands: list[str], sig: dict[str, Any]) -> dict[str, Any]:
         overview = R["get_incident_overview"][-1][1]
@@ -173,17 +199,27 @@ class OfflineInvestigator(LLMProvider):
         if primary:
             rank = next((i + 1 for i, r in enumerate(loc[primary]) if r["service"] == suspect), None)
             prob = next((r["score"] for r in loc[primary] if r["service"] == suspect), None)
-            evidence.append({"ref": f"localization:{primary}",
-                             "observation": f"{primary} ranks {suspect} #{rank or '>5'}"
-                                            + (f" (p={prob:.2f})" if prob is not None and rank else "")})
+            evidence.append(
+                {
+                    "ref": f"localization:{primary}",
+                    "observation": f"{primary} ranks {suspect} #{rank or '>5'}"
+                    + (f" (p={prob:.2f})" if prob is not None and rank else ""),
+                }
+            )
         m = metrics.get(suspect)
         if m and m.get("incident"):
             b, c = m["baseline"], m["incident"]
-            evidence.append({"ref": m["ref"], "observation":
-                             f"{suspect} error rate {b.get('error_rate', 0):.1%} -> {c.get('error_rate', 0):.1%}, "
-                             f"p95 {b.get('p95_ms')} ms -> {c.get('p95_ms')} ms"})
+            evidence.append(
+                {
+                    "ref": m["ref"],
+                    "observation": f"{suspect} error rate {b.get('error_rate', 0):.1%} -> {c.get('error_rate', 0):.1%}, "
+                    f"p95 {b.get('p95_ms')} ms -> {c.get('p95_ms')} ms",
+                }
+            )
         for ref in sig["log_refs"].get(suspect, [])[:2]:
-            msg = next((g for _, o in R.get("search_logs", []) for g in o["groups"] if g["example_ref"] == ref), None)
+            msg = next(
+                (g for _, o in R.get("search_logs", []) for g in o["groups"] if g["example_ref"] == ref), None
+            )
             tail = (msg.get("exception_tail") or "").strip().splitlines()[-1:] if msg else []
             what = tail[0] if tail else (msg["message"] if msg else "error")
             evidence.append({"ref": ref, "observation": f"{suspect} logs unhandled exception: {what}"})
@@ -192,38 +228,62 @@ class OfflineInvestigator(LLMProvider):
             d, slow = out.get("deepest_error"), out.get("slowest_self_time")
             if d:
                 trace_ids.append(out["trace_id"])
-                evidence.append({"ref": out["ref"], "observation":
-                                 f"deepest failing span in trace is {d['service']} '{d['name']}'"
-                                 + (f" ({d['exception']})" if d.get("exception") else "")})
+                evidence.append(
+                    {
+                        "ref": out["ref"],
+                        "observation": f"deepest failing span in trace is {d['service']} '{d['name']}'"
+                        + (f" ({d['exception']})" if d.get("exception") else ""),
+                    }
+                )
             elif slow:
                 trace_ids.append(out["trace_id"])
-                evidence.append({"ref": out["ref"], "observation":
-                                 f"in a slow request ({out['total_ms']} ms end to end) the most time is spent in "
-                                 f"{slow['service']} ({slow['self_ms']} ms self time in '{slow['span']}')"})
+                evidence.append(
+                    {
+                        "ref": out["ref"],
+                        "observation": f"in a slow request ({out['total_ms']} ms end to end) the most time is spent in "
+                        f"{slow['service']} ({slow['self_ms']} ms self time in '{slow['span']}')",
+                    }
+                )
         for _, out in R.get("get_slow_traces", []):
             if out["service"] == suspect and out.get("slowest"):
-                evidence.append({"ref": out["slowest"][0]["ref"], "observation":
-                                 f"slowest {suspect} requests take {out['slowest'][0]['duration_ms']} ms vs a "
-                                 f"pre-incident median of {out['baseline_median_ms']} ms"})
+                evidence.append(
+                    {
+                        "ref": out["slowest"][0]["ref"],
+                        "observation": f"slowest {suspect} requests take {out['slowest'][0]['duration_ms']} ms vs a "
+                        f"pre-incident median of {out['baseline_median_ms']} ms",
+                    }
+                )
         anomalies = R["get_incident_overview"][-1][1].get("anomalies_by_service", {}).get(suspect, [])
         if anomalies:
             a = anomalies[0]
-            evidence.append({"ref": a["ref"], "observation":
-                             f"{a['detector']} detector flagged {suspect} ({a['metric']}, score {a['score']})"})
+            evidence.append(
+                {
+                    "ref": a["ref"],
+                    "observation": f"{a['detector']} detector flagged {suspect} ({a['metric']}, score {a['score']})",
+                }
+            )
         commits, code_location = [], None
         dep = sig["deploy"].get(suspect)
         category, remediation = "unknown", "none"
         if dep:
             lag = dep["seconds_before_incident"]
             when = f"{lag}s before onset" if lag >= 0 else "within the first anomalous window"
-            evidence.append({"ref": dep["ref"], "observation":
-                             f"{suspect} was redeployed {when} with commit {dep['commit'][:8]} '{dep['message']}'"})
-            diff_out = next((o for i, o in R.get("get_commit_diff", []) if i.get("commit") == dep["commit"]), None)
+            evidence.append(
+                {
+                    "ref": dep["ref"],
+                    "observation": f"{suspect} was redeployed {when} with commit {dep['commit'][:8]} '{dep['message']}'",
+                }
+            )
+            diff_out = next(
+                (o for i, o in R.get("get_commit_diff", []) if i.get("commit") == dep["commit"]), None
+            )
             if diff_out:
                 commits.append(diff_out["hash"])
                 files = diff_out["files"]
                 evidence.append({"ref": diff_out["ref"], "observation": f"commit changes {', '.join(files)}"})
-                if any(f.startswith("config/") for f in files) and not any(f.startswith(f"shopapp/{suspect}") for f in files):
+                if any(f.startswith("config/") for f in files) and not any(
+                    f.startswith(f"shopapp/{suspect}") for f in files
+                ):
                     category, remediation = "configuration_change", "config_change"
                     code_location = {"file": next(f for f in files if f.startswith("config/")), "line": None}
                 else:
@@ -232,8 +292,13 @@ class OfflineInvestigator(LLMProvider):
         if frame:
             src = next((o for i, o in R.get("read_source", []) if i.get("path") == frame["file"]), None)
             if src:
-                evidence.append({"ref": src["ref"], "observation": f"exception raised at {frame['file']}:{frame['line']} "
-                                                                   f"in {frame['function']}()"})
+                evidence.append(
+                    {
+                        "ref": src["ref"],
+                        "observation": f"exception raised at {frame['file']}:{frame['line']} "
+                        f"in {frame['function']}()",
+                    }
+                )
             if category == "code_change":
                 code_location = {"file": frame["file"], "line": frame["line"]}
         c_metrics = metrics.get(suspect, {}).get("incident", {})
@@ -242,8 +307,11 @@ class OfflineInvestigator(LLMProvider):
         if category == "unknown":
             if "database connection failures" in hints:
                 category, remediation = "dependency_failure", "infrastructure"
-            elif "connection pool exhaustion" in hints or _ratio(c_metrics, b_metrics, "cpu_percent") > 2 or \
-                    _ratio(c_metrics, b_metrics, "memory_mb") > 1.4:
+            elif (
+                "connection pool exhaustion" in hints
+                or _ratio(c_metrics, b_metrics, "cpu_percent") > 2
+                or _ratio(c_metrics, b_metrics, "memory_mb") > 1.4
+            ):
                 category, remediation = "resource_exhaustion", "infrastructure"
             elif c_metrics.get("error_rate", 0) - b_metrics.get("error_rate", 0) > 0.02:
                 category, remediation = "error_spike", "infrastructure"
@@ -268,13 +336,19 @@ class OfflineInvestigator(LLMProvider):
                 why.append("not the deepest failing span in sampled traces")
             if other not in sig["deploy"]:
                 why.append("no recent deployment")
-            alternatives.append({"service": other,
-                                 "explanation": f"{other} is also anomalous (error rate {om.get('error_rate', 'n/a')}, "
-                                                f"p95 {om.get('p95_ms', 'n/a')} ms)" if om else f"{other} ranked as a candidate",
-                                 "why_less_likely": "; ".join(why) or "weaker combined evidence score"})
+            alternatives.append(
+                {
+                    "service": other,
+                    "explanation": f"{other} is also anomalous (error rate {om.get('error_rate', 'n/a')}, "
+                    f"p95 {om.get('p95_ms', 'n/a')} ms)"
+                    if om
+                    else f"{other} ranked as a candidate",
+                    "why_less_likely": "; ".join(why) or "weaker combined evidence score",
+                }
+            )
         next_steps = {
             "code_change": f"Review the verified patch for {code_location['file'] if code_location else suspect}, "
-                           "approve to a staging branch, and add a regression test for the failing input.",
+            "approve to a staging branch, and add a regression test for the failing input.",
             "configuration_change": "Restore the previous configuration value, then add capacity validation for it in CI.",
             "dependency_failure": f"Check {suspect} health (connections, failover, credentials) and the network path.",
             "resource_exhaustion": f"Inspect {suspect} CPU/memory profiles and pool settings; scale out or roll back.",
@@ -284,7 +358,9 @@ class OfflineInvestigator(LLMProvider):
         }
         summary_bits = [f"{suspect} is the most likely origin of incident {overview['incident_id']}"]
         if dep:
-            summary_bits.append(f"it began right after deployment of {dep['commit'][:8]} ('{dep['message']}')")
+            summary_bits.append(
+                f"it began right after deployment of {dep['commit'][:8]} ('{dep['message']}')"
+            )
         if frame:
             summary_bits.append(f"failing requests raise in {frame['file']}:{frame['line']}")
         if hints:
@@ -300,8 +376,14 @@ class OfflineInvestigator(LLMProvider):
             "commit_hashes": commits,
             "confidence": confidence,
             "confidence_label": label,
-            "alternative_explanations": alternatives or [{"service": "n/a", "explanation": "no other candidate anomalous",
-                                                          "why_less_likely": "single anomalous service"}],
+            "alternative_explanations": alternatives
+            or [
+                {
+                    "service": "n/a",
+                    "explanation": "no other candidate anomalous",
+                    "why_less_likely": "single anomalous service",
+                }
+            ],
             "recommended_next_step": next_steps[category],
             "code_location": code_location,
             "remediation": remediation,
@@ -332,7 +414,7 @@ def split_hunks(file_diff: str) -> tuple[str, list[tuple[int, int, str]]]:
     hunks, positions = [], [m for m in _HUNK.finditer(file_diff)]
     for i, m in enumerate(positions):
         end = positions[i + 1].start() if i + 1 < len(positions) else len(file_diff)
-        hunks.append((int(m.group(1)), int(m.group(2) or 1), file_diff[m.start(): end]))
+        hunks.append((int(m.group(1)), int(m.group(2) or 1), file_diff[m.start() : end]))
     return header, hunks
 
 
@@ -343,7 +425,9 @@ class OfflinePatcher:
         self.repo = repo
 
     def candidates(self, report: dict[str, Any]) -> list[PatchProposal]:
-        if report.get("remediation") not in ("patch", "config_change", "rollback") or not report.get("commit_hashes"):
+        if report.get("remediation") not in ("patch", "config_change", "rollback") or not report.get(
+            "commit_hashes"
+        ):
             return []
         commit = report["commit_hashes"][0]
         files = [f for f in _git(self.repo, "show", "--name-only", "--format=", commit).splitlines() if f]
@@ -359,19 +443,39 @@ class OfflinePatcher:
             if line and len(hunks) > 1:
                 sel = [h for s, n, h in hunks if s <= line < s + max(n, 1)]
                 if sel:
-                    out.append(PatchProposal(
-                        files=[target], unified_diff=header + "".join(sel), evidence_refs=refs,
-                        rationale=(f"Revert only the hunk of commit {commit[:8]} that contains the failing line "
-                                   f"{target}:{line} (where the traced exception is raised), restoring the previous "
-                                   "behaviour of that code path while keeping the rest of the change.")))
-            out.append(PatchProposal(
-                files=[target], unified_diff=rev, evidence_refs=refs,
-                rationale=(f"Revert commit {commit[:8]}'s changes to {target}, which correlate with the incident onset "
-                           "and contain the code path raising the observed exception.")))
+                    out.append(
+                        PatchProposal(
+                            files=[target],
+                            unified_diff=header + "".join(sel),
+                            evidence_refs=refs,
+                            rationale=(
+                                f"Revert only the hunk of commit {commit[:8]} that contains the failing line "
+                                f"{target}:{line} (where the traced exception is raised), restoring the previous "
+                                "behaviour of that code path while keeping the rest of the change."
+                            ),
+                        )
+                    )
+            out.append(
+                PatchProposal(
+                    files=[target],
+                    unified_diff=rev,
+                    evidence_refs=refs,
+                    rationale=(
+                        f"Revert commit {commit[:8]}'s changes to {target}, which correlate with the incident onset "
+                        "and contain the code path raising the observed exception."
+                    ),
+                )
+            )
         if len(code_files) > 1:
             full = _git(self.repo, "diff", "--no-color", f"{commit}", f"{commit}^", "--", *code_files)
-            out.append(PatchProposal(files=code_files, unified_diff=full, evidence_refs=refs,
-                                     rationale=f"Revert all non-test changes of commit {commit[:8]}."))
+            out.append(
+                PatchProposal(
+                    files=code_files,
+                    unified_diff=full,
+                    evidence_refs=refs,
+                    rationale=f"Revert all non-test changes of commit {commit[:8]}.",
+                )
+            )
         # de-duplicate identical diffs
         seen, unique = set(), []
         for p in out:

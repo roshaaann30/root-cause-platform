@@ -55,10 +55,16 @@ Write a minimal unified diff (git format, paths relative to repo root, a/ and b/
 Constraints: do not modify tests or build files; change as few lines as possible; the diff must apply to HEAD.
 Use read_source / get_commit_diff if needed, then call submit_patch.{feedback}"""
 
-SUBMIT_REPORT = {"name": "submit_report", "description": "Submit the final structured root cause report.",
-                 "input_schema": RootCauseReport.model_json_schema()}
-SUBMIT_PATCH = {"name": "submit_patch", "description": "Submit a candidate patch.",
-                "input_schema": PatchProposal.model_json_schema()}
+SUBMIT_REPORT = {
+    "name": "submit_report",
+    "description": "Submit the final structured root cause report.",
+    "input_schema": RootCauseReport.model_json_schema(),
+}
+SUBMIT_PATCH = {
+    "name": "submit_patch",
+    "description": "Submit a candidate patch.",
+    "input_schema": PatchProposal.model_json_schema(),
+}
 
 
 class State(TypedDict, total=False):
@@ -85,8 +91,9 @@ def make_provider(settings: Settings) -> LLMProvider:
 
 
 class InvestigationRunner:
-    def __init__(self, investigation_id: int, settings: Settings | None = None,
-                 provider: LLMProvider | None = None) -> None:
+    def __init__(
+        self, investigation_id: int, settings: Settings | None = None, provider: LLMProvider | None = None
+    ) -> None:
         self.settings = settings or get_settings()
         self.inv_id = investigation_id
         self.session: Session = SessionLocal()
@@ -105,27 +112,50 @@ class InvestigationRunner:
     def emit(self, kind: str, title: str, detail: dict[str, Any] | None = None) -> None:
         self._seq += 1
         with SessionLocal() as s:
-            s.add(InvestigationStep(investigation_id=self.inv_id, seq=self._seq, kind=kind, title=title[:250],
-                                    detail=json.loads(json.dumps(detail or {}, default=str))))
+            s.add(
+                InvestigationStep(
+                    investigation_id=self.inv_id,
+                    seq=self._seq,
+                    kind=kind,
+                    title=title[:250],
+                    detail=json.loads(json.dumps(detail or {}, default=str)),
+                )
+            )
             s.commit()
 
     def _head(self) -> str:
-        return subprocess.run(["git", "-C", str(self.repo), "rev-parse", "HEAD"], capture_output=True, text=True,
-                              check=True).stdout.strip()
+        return subprocess.run(
+            ["git", "-C", str(self.repo), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+        ).stdout.strip()
 
     # ------------------------------------------------------------------------- nodes --
     def bootstrap(self, state: State) -> State:
-        self.emit("node", "Investigation started", {"provider": self.provider.name, "incident_id": self.incident_id})
-        return {"transcript": [{"role": "user", "content": f"Investigate incident {self.incident_id}. "
-                                                           "Start with the overview and localization results."}],
-                "tool_calls": 0, "report_attempts": 0, "patch_attempts": 0, "candidates_tried": [],
-                "status": "running"}
+        self.emit(
+            "node", "Investigation started", {"provider": self.provider.name, "incident_id": self.incident_id}
+        )
+        return {
+            "transcript": [
+                {
+                    "role": "user",
+                    "content": f"Investigate incident {self.incident_id}. "
+                    "Start with the overview and localization results.",
+                }
+            ],
+            "tool_calls": 0,
+            "report_attempts": 0,
+            "patch_attempts": 0,
+            "candidates_tried": [],
+            "status": "running",
+        }
 
     def agent(self, state: State) -> State:
         system = SYSTEM_PROMPT.format(incident_id=self.incident_id)
         resp = self.provider.step(system, state["transcript"], TOOL_SPECS + [SUBMIT_REPORT])
-        msg = {"role": "assistant", "content": resp.text,
-               "tool_calls": [{"id": c.id, "name": c.name, "input": c.input} for c in resp.tool_calls]}
+        msg = {
+            "role": "assistant",
+            "content": resp.text,
+            "tool_calls": [{"id": c.id, "name": c.name, "input": c.input} for c in resp.tool_calls],
+        }
         if resp.text:
             self.emit("thought", resp.text[:200], {"text": resp.text})
         return {"transcript": state["transcript"] + [msg]}
@@ -150,10 +180,19 @@ class InvestigationRunner:
             result = self.tools.call(c["name"], c["input"])
             n += 1
             content = json.dumps(result, default=str)
-            transcript.append({"role": "tool", "tool_call_id": c["id"], "name": c["name"], "content": content[:30000]})
-            self.emit("tool_call", f"{c['name']}({', '.join(f'{k}={v}' for k, v in c['input'].items())})",
-                      {"tool": c["name"], "input": c["input"], "output": result,
-                       "ms": round((time.monotonic() - t0) * 1000, 1)})
+            transcript.append(
+                {"role": "tool", "tool_call_id": c["id"], "name": c["name"], "content": content[:30000]}
+            )
+            self.emit(
+                "tool_call",
+                f"{c['name']}({', '.join(f'{k}={v}' for k, v in c['input'].items())})",
+                {
+                    "tool": c["name"],
+                    "input": c["input"],
+                    "output": result,
+                    "ms": round((time.monotonic() - t0) * 1000, 1),
+                },
+            )
         return {"transcript": transcript, "tool_calls": n}
 
     def validate(self, state: State) -> State:
@@ -171,14 +210,23 @@ class InvestigationRunner:
             except ValidationError as exc:
                 errors = [f"schema: {e['loc']}: {e['msg']}" for e in exc.errors()][:10]
         if not errors:
-            self.emit("validation", "Evidence validation passed",
-                      {"cited_refs": len(report.evidence_chain), "ledger_size": len(self.ledger.refs)})
+            self.emit(
+                "validation",
+                "Evidence validation passed",
+                {"cited_refs": len(report.evidence_chain), "ledger_size": len(self.ledger.refs)},
+            )
             return {"report": report.model_dump(), "report_attempts": attempts}
         self.emit("validation", f"Report rejected ({len(errors)} problems)", {"errors": errors})
         transcript = list(state["transcript"])
         if call is not None:
-            transcript.append({"role": "tool", "tool_call_id": call["id"], "name": "submit_report",
-                               "content": json.dumps({"accepted": False, "errors": errors})})
+            transcript.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": call["id"],
+                    "name": "submit_report",
+                    "content": json.dumps({"accepted": False, "errors": errors}),
+                }
+            )
         else:
             transcript.append({"role": "user", "content": "\n".join(errors)})
         return {"transcript": transcript, "report": None, "report_attempts": attempts}
@@ -191,16 +239,23 @@ class InvestigationRunner:
     def plan_fix(self, state: State) -> State:
         r = state["report"] or {}
         self._persist_report(r, "diagnosed")
-        self.emit("node", f"Root cause: {r.get('suspected_service')} ({r.get('fault_category')}, "
-                          f"confidence {r.get('confidence_label')})", {"report": r})
+        self.emit(
+            "node",
+            f"Root cause: {r.get('suspected_service')} ({r.get('fault_category')}, "
+            f"confidence {r.get('confidence_label')})",
+            {"report": r},
+        )
         return {}
 
     def route_fix(self, state: State) -> str:
         r = state["report"] or {}
         if r.get("remediation") in ("patch", "config_change", "rollback") and r.get("commit_hashes"):
             return "propose_patch"
-        self.emit("node", "No code-level fix indicated", {"remediation": r.get("remediation"),
-                                                          "next_step": r.get("recommended_next_step")})
+        self.emit(
+            "node",
+            "No code-level fix indicated",
+            {"remediation": r.get("remediation"), "next_step": r.get("recommended_next_step")},
+        )
         return "finalize"
 
     def propose_patch(self, state: State) -> State:
@@ -219,16 +274,30 @@ class InvestigationRunner:
             shutil.rmtree(tmp, ignore_errors=True)
             if not ok:
                 problems = [f"does not apply: {err[:300]}"]
-        patch = Patch(investigation_id=self.inv_id, incident_id=self.incident_id, iteration=attempt,
-                      files=proposal.files, diff=proposal.unified_diff, rationale=proposal.rationale,
-                      evidence=proposal.evidence_refs, base_commit=self._head(),
-                      status="rejected" if problems else "proposed")
+        patch = Patch(
+            investigation_id=self.inv_id,
+            incident_id=self.incident_id,
+            iteration=attempt,
+            files=proposal.files,
+            diff=proposal.unified_diff,
+            rationale=proposal.rationale,
+            evidence=proposal.evidence_refs,
+            base_commit=self._head(),
+            status="rejected" if problems else "proposed",
+        )
         self.session.add(patch)
         self.session.commit()
-        self.emit("patch", f"Candidate patch #{attempt} for {', '.join(proposal.files)}",
-                  {"patch_id": patch.id, "rationale": proposal.rationale, "problems": problems})
-        return {"patch_attempts": attempt, "candidates_tried": state["candidates_tried"] + [proposal.unified_diff],
-                "last_feedback": "; ".join(problems) if problems else "", "pending_patch_id": patch.id}
+        self.emit(
+            "patch",
+            f"Candidate patch #{attempt} for {', '.join(proposal.files)}",
+            {"patch_id": patch.id, "rationale": proposal.rationale, "problems": problems},
+        )
+        return {
+            "patch_attempts": attempt,
+            "candidates_tried": state["candidates_tried"] + [proposal.unified_diff],
+            "last_feedback": "; ".join(problems) if problems else "",
+            "pending_patch_id": patch.id,
+        }
 
     def _next_proposal(self, state: State) -> PatchProposal | None:
         tried = set(state["candidates_tried"])
@@ -237,25 +306,49 @@ class InvestigationRunner:
                 if cand.unified_diff not in tried:
                     return cand
             return None
-        feedback = f"\nPrevious candidate failed: {state['last_feedback']}" if state.get("last_feedback") else ""
-        transcript: list[dict[str, Any]] = [{"role": "user", "content": PATCH_PROMPT.format(
-            incident_id=self.incident_id, report=json.dumps(state["report"], indent=1), feedback=feedback)}]
+        feedback = (
+            f"\nPrevious candidate failed: {state['last_feedback']}" if state.get("last_feedback") else ""
+        )
+        transcript: list[dict[str, Any]] = [
+            {
+                "role": "user",
+                "content": PATCH_PROMPT.format(
+                    incident_id=self.incident_id,
+                    report=json.dumps(state["report"], indent=1),
+                    feedback=feedback,
+                ),
+            }
+        ]
         allowed = [t for t in TOOL_SPECS if t["name"] in ("read_source", "get_commit_diff")] + [SUBMIT_PATCH]
         for _ in range(6):
             resp = self.provider.step("You write minimal, correct patches.", transcript, allowed)
-            calls: list[dict[str, Any]] = [{"id": c.id, "name": c.name, "input": c.input} for c in resp.tool_calls]
+            calls: list[dict[str, Any]] = [
+                {"id": c.id, "name": c.name, "input": c.input} for c in resp.tool_calls
+            ]
             transcript.append({"role": "assistant", "content": resp.text, "tool_calls": calls})
             for c in calls:
                 if c["name"] == "submit_patch":
                     try:
                         return PatchProposal.model_validate(c["input"])
                     except ValidationError as exc:
-                        transcript.append({"role": "tool", "tool_call_id": c["id"], "name": c["name"],
-                                           "content": json.dumps({"error": str(exc)[:500]})})
+                        transcript.append(
+                            {
+                                "role": "tool",
+                                "tool_call_id": c["id"],
+                                "name": c["name"],
+                                "content": json.dumps({"error": str(exc)[:500]}),
+                            }
+                        )
                         continue
                 out = self.tools.call(c["name"], c["input"])
-                transcript.append({"role": "tool", "tool_call_id": c["id"], "name": c["name"],
-                                   "content": json.dumps(out, default=str)[:20000]})
+                transcript.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": c["id"],
+                        "name": c["name"],
+                        "content": json.dumps(out, default=str)[:20000],
+                    }
+                )
             if not calls:
                 break
         return None
@@ -272,24 +365,47 @@ class InvestigationRunner:
             backend = select_backend(self.settings)
         except SandboxUnavailable as exc:
             patch.status = "rejected"
-            self.session.add(VerificationRun(patch_id=patch.id, status="error", sandbox="none", verdict_reason=str(exc),
-                                             duration_s=0.0))
+            self.session.add(
+                VerificationRun(
+                    patch_id=patch.id, status="error", sandbox="none", verdict_reason=str(exc), duration_s=0.0
+                )
+            )
             self.session.commit()
             self.emit("verification", "Sandbox unavailable", {"error": str(exc)})
             return {"last_feedback": str(exc), "patch_attempts": 99}
         v = verify(self.repo, patch.base_commit, patch.diff, backend)
-        run = VerificationRun(patch_id=patch.id, status=v.status, sandbox=v.sandbox, baseline=v.baseline,
-                              patched=v.patched, verdict_reason=v.reason, checks=v.checks, log=v.log[-60000:], duration_s=v.duration_s)
+        run = VerificationRun(
+            patch_id=patch.id,
+            status=v.status,
+            sandbox=v.sandbox,
+            baseline=v.baseline,
+            patched=v.patched,
+            verdict_reason=v.reason,
+            checks=v.checks,
+            log=v.log[-60000:],
+            duration_s=v.duration_s,
+        )
         self.session.add(run)
         patch.status = "verified" if v.status == "passed" else "rejected"
         self.session.commit()
-        self.emit("verification", f"Patch #{patch.iteration} {'VERIFIED' if v.status == 'passed' else 'REJECTED'}: "
-                                  f"{v.reason}", {"patch_id": patch.id, "status": v.status,
-                                                  "new_failures": v.new_failures[:10], "fixed": v.fixed_tests[:10],
-                                                  "sandbox": v.sandbox, "seconds": v.duration_s})
+        self.emit(
+            "verification",
+            f"Patch #{patch.iteration} {'VERIFIED' if v.status == 'passed' else 'REJECTED'}: {v.reason}",
+            {
+                "patch_id": patch.id,
+                "status": v.status,
+                "new_failures": v.new_failures[:10],
+                "fixed": v.fixed_tests[:10],
+                "sandbox": v.sandbox,
+                "seconds": v.duration_s,
+            },
+        )
         if v.status == "passed":
             return {"verified_patch_id": patch.id}
-        return {"last_feedback": v.reason + ("; failing: " + ", ".join(v.new_failures[:8]) if v.new_failures else "")}
+        return {
+            "last_feedback": v.reason
+            + ("; failing: " + ", ".join(v.new_failures[:8]) if v.new_failures else "")
+        }
 
     def route_verify(self, state: State) -> str:
         if state.get("verified_patch_id"):
@@ -309,10 +425,18 @@ class InvestigationRunner:
         inv.tool_calls = state.get("tool_calls", 0)
         inc.status = "fix_verified" if state.get("verified_patch_id") else "diagnosed"
         elapsed = round(time.monotonic() - self.started, 2)
-        inv.report = {**(inv.report or {}), "investigation_seconds": elapsed,
-                      "verified_patch_id": state.get("verified_patch_id"), "patch_attempts": state.get("patch_attempts", 0)}
+        inv.report = {
+            **(inv.report or {}),
+            "investigation_seconds": elapsed,
+            "verified_patch_id": state.get("verified_patch_id"),
+            "patch_attempts": state.get("patch_attempts", 0),
+        }
         self.session.commit()
-        self.emit("node", "Investigation completed", {"seconds": elapsed, "verified_patch_id": state.get("verified_patch_id")})
+        self.emit(
+            "node",
+            "Investigation completed",
+            {"seconds": elapsed, "verified_patch_id": state.get("verified_patch_id")},
+        )
         return {"status": "completed"}
 
     def fail(self, state: State) -> State:
@@ -326,11 +450,20 @@ class InvestigationRunner:
         return {"status": "failed"}
 
     def budget_exhausted(self, state: State) -> State:
-        transcript = state["transcript"] + [{"role": "user", "content": "Tool budget exhausted. Call submit_report now."}]
+        transcript = state["transcript"] + [
+            {"role": "user", "content": "Tool budget exhausted. Call submit_report now."}
+        ]
         last = state["transcript"][-1]
         for c in last.get("tool_calls") or []:
-            transcript.insert(-1, {"role": "tool", "tool_call_id": c["id"], "name": c["name"],
-                                   "content": json.dumps({"error": "tool budget exhausted"})})
+            transcript.insert(
+                -1,
+                {
+                    "role": "tool",
+                    "tool_call_id": c["id"],
+                    "name": c["name"],
+                    "content": json.dumps({"error": "tool budget exhausted"}),
+                },
+            )
         self.emit("node", "Tool budget exhausted", {})
         return {"transcript": transcript, "budget_hit": True}
 
@@ -383,7 +516,11 @@ class InvestigationRunner:
             self.session.rollback()
             inv = self.session.get(Investigation, self.inv_id)
             assert inv is not None
-            inv.status, inv.error, inv.finished_at = "failed", f"{type(exc).__name__}: {exc}", datetime.now(UTC)
+            inv.status, inv.error, inv.finished_at = (
+                "failed",
+                f"{type(exc).__name__}: {exc}",
+                datetime.now(UTC),
+            )
             self.session.commit()
             self.emit("node", "Investigation crashed", {"error": str(exc)})
             raise
@@ -391,8 +528,9 @@ class InvestigationRunner:
             self.session.close()
 
 
-def start_investigation(session: Session, incident_id: int, settings: Settings | None = None, *,
-                        commit: bool = True) -> Investigation:
+def start_investigation(
+    session: Session, incident_id: int, settings: Settings | None = None, *, commit: bool = True
+) -> Investigation:
     settings = settings or get_settings()
     provider = settings.llm_provider if settings.llm_provider != "offline" else "offline-heuristic"
     inv = Investigation(incident_id=incident_id, status="queued", provider=provider)

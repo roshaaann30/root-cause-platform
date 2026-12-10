@@ -69,9 +69,7 @@ class InventoryDB:
                 f"connection pool exhausted (size={self.pool_size}), "
                 f"timed out after {self.acquire_timeout_s}s waiting for a connection"
             ) from exc
-        with self._tracer.start_as_current_span(
-            f"SQL {statement.split()[0]}", kind=SpanKind.CLIENT
-        ) as span:
+        with self._tracer.start_as_current_span(f"SQL {statement.split()[0]}", kind=SpanKind.CLIENT) as span:
             span.set_attribute("peer.service", "inventory-db")
             span.set_attribute("db.system", "sqlite")
             span.set_attribute("db.statement", statement)

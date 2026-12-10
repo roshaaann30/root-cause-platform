@@ -36,7 +36,9 @@ def episode_sample(ep: Episode, cube: MetricCube, onset: int | None = None) -> G
     )
 
 
-def healthy_node_features(samples: list[GraphSample], rng: np.random.Generator, per_graph: int = 6) -> np.ndarray:
+def healthy_node_features(
+    samples: list[GraphSample], rng: np.random.Generator, per_graph: int = 6
+) -> np.ndarray:
     """Feature rows of non-root nodes, used to fit unsupervised node-outlier models."""
     rows = []
     for s in samples:

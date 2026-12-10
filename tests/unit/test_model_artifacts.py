@@ -73,8 +73,15 @@ def test_ranker_roundtrip_uses_safe_loading(tmp_path):
     samples = []
     for _ in range(6):
         x = rng.normal(size=(5, len(FEATURE_NAMES))).astype(np.float32)
-        samples.append(GraphSample(x=x, edge_index=np.array([[0, 1, 2, 3], [1, 2, 3, 4]]), kinds=["service"] * 5,
-                                   names=[f"s{i}" for i in range(5)], root=int(rng.integers(5))))
+        samples.append(
+            GraphSample(
+                x=x,
+                edge_index=np.array([[0, 1, 2, 3], [1, 2, 3, 4]]),
+                kinds=["service"] * 5,
+                names=[f"s{i}" for i in range(5)],
+                root=int(rng.integers(5)),
+            )
+        )
     ranker, _ = train_ranker(samples, samples, TrainConfig(model="mlp", epochs=2))
     path = tmp_path / "mlp.pt"
     ranker.save(path)

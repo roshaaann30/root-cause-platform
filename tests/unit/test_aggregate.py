@@ -12,13 +12,36 @@ def _spans():
     for sec in range(0, 30):
         for i in range(10):
             err = sec >= 20 and i < 3
-            rows.append({"service": "payments", "kind": "SERVER", "peer_service": None,
-                         "start_time": T0 + timedelta(seconds=sec, milliseconds=i), "duration_ms": 10 + i,
-                         "status_code": "ERROR" if err else "OK"})
-            rows.append({"service": "orders", "kind": "CLIENT", "peer_service": "payments",
-                         "start_time": T0 + timedelta(seconds=sec), "duration_ms": 12, "status_code": "OK"})
-            rows.append({"service": "inventory", "kind": "CLIENT", "peer_service": "inventory-db",
-                         "start_time": T0 + timedelta(seconds=sec), "duration_ms": 3, "status_code": "OK"})
+            rows.append(
+                {
+                    "service": "payments",
+                    "kind": "SERVER",
+                    "peer_service": None,
+                    "start_time": T0 + timedelta(seconds=sec, milliseconds=i),
+                    "duration_ms": 10 + i,
+                    "status_code": "ERROR" if err else "OK",
+                }
+            )
+            rows.append(
+                {
+                    "service": "orders",
+                    "kind": "CLIENT",
+                    "peer_service": "payments",
+                    "start_time": T0 + timedelta(seconds=sec),
+                    "duration_ms": 12,
+                    "status_code": "OK",
+                }
+            )
+            rows.append(
+                {
+                    "service": "inventory",
+                    "kind": "CLIENT",
+                    "peer_service": "inventory-db",
+                    "start_time": T0 + timedelta(seconds=sec),
+                    "duration_ms": 3,
+                    "status_code": "OK",
+                }
+            )
     return pd.DataFrame(rows)
 
 
@@ -34,4 +57,7 @@ def test_windows_drop_partial_edges_and_count_errors():
 
 def test_dependencies_from_client_spans():
     deps = dependencies_from_spans(_spans())
-    assert set(map(tuple, deps[["source", "target"]].values)) == {("orders", "payments"), ("inventory", "inventory-db")}
+    assert set(map(tuple, deps[["source", "target"]].values)) == {
+        ("orders", "payments"),
+        ("inventory", "inventory-db"),
+    }

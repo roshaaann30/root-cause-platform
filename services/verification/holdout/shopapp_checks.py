@@ -21,13 +21,22 @@ def pricing_never_raises_and_is_consistent():
     from shopapp.payments import pricing
 
     rng = random.Random(1729)
-    cases = [(rng.randint(1, 2_000_000), rng.choice(sorted(pricing.FX_RATES)), rng.randint(1, 10_000_000),
-              rng.choice([0, 1, 290, 999])) for _ in range(3000)]
+    cases = [
+        (
+            rng.randint(1, 2_000_000),
+            rng.choice(sorted(pricing.FX_RATES)),
+            rng.randint(1, 10_000_000),
+            rng.choice([0, 1, 290, 999]),
+        )
+        for _ in range(3000)
+    ]
     cases += [(1, "USD", cid, 290) for cid in range(1, 200)]  # every residue class of small ids
     for amount, currency, customer, bps in cases:
         c = pricing.compute_charge(amount, currency, customer, bps)
         gross = pricing.convert(amount, currency)
-        assert 0 <= c.subtotal_cents <= gross, f"subtotal outside [0, gross] for {(amount, currency, customer)}"
+        assert 0 <= c.subtotal_cents <= gross, (
+            f"subtotal outside [0, gross] for {(amount, currency, customer)}"
+        )
         assert c.fee_cents == pricing.processing_fee(c.subtotal_cents, bps), "fee inconsistent with subtotal"
         assert c.total_cents == c.subtotal_cents + c.fee_cents, "total != subtotal + fee"
         assert c.currency == currency.upper()
@@ -53,13 +62,22 @@ def payments_api_has_no_server_errors():
         async with _client(build_app(telemetry=False)) as c:
             codes = []
             for cid in list(range(1, 41)) + [101, 1003, 99_999]:
-                r = await c.post("/charge", json={"order_id": f"h{cid}", "customer_id": cid,
-                                                  "amount_usd_cents": 1999, "currency": "EUR"})
+                r = await c.post(
+                    "/charge",
+                    json={
+                        "order_id": f"h{cid}",
+                        "customer_id": cid,
+                        "amount_usd_cents": 1999,
+                        "currency": "EUR",
+                    },
+                )
                 codes.append(r.status_code)
             return codes
 
     codes = _run(go())
-    assert all(code < 500 for code in codes), f"{sum(c >= 500 for c in codes)} of {len(codes)} charges failed with 5xx"
+    assert all(code < 500 for code in codes), (
+        f"{sum(c >= 500 for c in codes)} of {len(codes)} charges failed with 5xx"
+    )
 
 
 def inventory_survives_concurrent_reservations():
@@ -72,8 +90,10 @@ def inventory_survives_concurrent_reservations():
         with tempfile.TemporaryDirectory() as d:
             app = build_app(telemetry=False, db_path=str(Path(d) / "inv.db"))
             async with _client(app) as c:
-                reqs = [c.post("/reserve", json={"order_id": f"o{i}", "items": [{"sku": "SKU-1001", "qty": 1}]})
-                        for i in range(48)]
+                reqs = [
+                    c.post("/reserve", json={"order_id": f"o{i}", "items": [{"sku": "SKU-1001", "qty": 1}]})
+                    for i in range(48)
+                ]
                 return [r.status_code for r in await asyncio.gather(*reqs)]
 
     codes = _run(go())

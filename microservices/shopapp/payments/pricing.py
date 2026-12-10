@@ -33,4 +33,6 @@ def compute_charge(amount_usd_cents: int, currency: str, customer_id: int, fee_b
         raise ValueError("amount must be positive")
     subtotal = convert(amount_usd_cents, currency)
     fee = processing_fee(subtotal, fee_bps)
-    return Charge(subtotal_cents=subtotal, fee_cents=fee, total_cents=subtotal + fee, currency=currency.upper())
+    return Charge(
+        subtotal_cents=subtotal, fee_cents=fee, total_cents=subtotal + fee, currency=currency.upper()
+    )

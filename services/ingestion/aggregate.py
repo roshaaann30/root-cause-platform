@@ -54,19 +54,26 @@ def windows_from_spans(
         calls = calls[(calls["window_start"] > first) & (calls["window_start"] < last)]
 
     grouped = calls.groupby(["node", "window_start"])
-    out = grouped.agg(
-        request_count=("duration_ms", "size"),
-        error_count=("is_error", "sum"),
-        latency_mean_ms=("duration_ms", "mean"),
-        latency_p50_ms=("duration_ms", lambda s: float(np.percentile(s, 50))),
-        latency_p95_ms=("duration_ms", lambda s: float(np.percentile(s, 95))),
-        latency_p99_ms=("duration_ms", lambda s: float(np.percentile(s, 99))),
-    ).reset_index().rename(columns={"node": "service"})
+    out = (
+        grouped.agg(
+            request_count=("duration_ms", "size"),
+            error_count=("is_error", "sum"),
+            latency_mean_ms=("duration_ms", "mean"),
+            latency_p50_ms=("duration_ms", lambda s: float(np.percentile(s, 50))),
+            latency_p95_ms=("duration_ms", lambda s: float(np.percentile(s, 95))),
+            latency_p99_ms=("duration_ms", lambda s: float(np.percentile(s, 99))),
+        )
+        .reset_index()
+        .rename(columns={"node": "service"})
+    )
 
     # complete the grid so silent windows are explicit zeros rather than missing rows
-    all_windows = pd.date_range(out["window_start"].min(), out["window_start"].max(), freq=f"{window_seconds}s")
-    grid = pd.MultiIndex.from_product([sorted(out["service"].unique()), all_windows],
-                                      names=["service", "window_start"])
+    all_windows = pd.date_range(
+        out["window_start"].min(), out["window_start"].max(), freq=f"{window_seconds}s"
+    )
+    grid = pd.MultiIndex.from_product(
+        [sorted(out["service"].unique()), all_windows], names=["service", "window_start"]
+    )
     out = out.set_index(["service", "window_start"]).reindex(grid).reset_index()
     out[["request_count", "error_count"]] = out[["request_count", "error_count"]].fillna(0).astype(int)
     lat_cols = ["latency_mean_ms", "latency_p50_ms", "latency_p95_ms", "latency_p99_ms"]
@@ -75,8 +82,11 @@ def windows_from_spans(
     if proc is not None and not proc.empty:
         p = proc.copy()
         p["window_start"] = _floor(pd.to_datetime(p["ts"], utc=True), window_seconds)
-        pm = p.groupby(["service", "window_start"]).agg(cpu_percent=("cpu_percent", "mean"),
-                                                        memory_mb=("rss_mb", "max")).reset_index()
+        pm = (
+            p.groupby(["service", "window_start"])
+            .agg(cpu_percent=("cpu_percent", "mean"), memory_mb=("rss_mb", "max"))
+            .reset_index()
+        )
         out = out.merge(pm, on=["service", "window_start"], how="left")
     else:
         out["cpu_percent"] = np.nan
@@ -91,6 +101,9 @@ def windows_from_spans(
 
 def dependencies_from_spans(spans: pd.DataFrame) -> pd.DataFrame:
     client = spans[(spans["kind"] == "CLIENT") & spans["peer_service"].notna()]
-    return client.groupby(["service", "peer_service"]).size().reset_index(name="call_count").rename(
-        columns={"service": "source", "peer_service": "target"}
+    return (
+        client.groupby(["service", "peer_service"])
+        .size()
+        .reset_index(name="call_count")
+        .rename(columns={"service": "source", "peer_service": "target"})
     )

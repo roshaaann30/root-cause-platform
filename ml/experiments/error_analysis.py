@@ -1,6 +1,6 @@
 """Error analysis on the cached test split with the saved seed-0 models.
 
-    python -m ml.experiments.error_analysis   ->  ml/experiments/results/error_analysis.json
+python -m ml.experiments.error_analysis   ->  ml/experiments/results/error_analysis.json
 """
 
 from __future__ import annotations
@@ -31,16 +31,21 @@ def main() -> None:
         assert ep.fault is not None
         variant = ep.fault.variant if ep.fault.variant in ("amplify", "co_located") else "plain"
         for name in ("graph_deepest_anomalous", "graph_pagerank"):
-            by_variant[variant][name].append(rank_of(HEURISTICS[name](s.x, s.edge_index, s.kinds, rng), s.root) == 1)
+            by_variant[variant][name].append(
+                rank_of(HEURISTICS[name](s.x, s.edge_index, s.kinds, rng), s.root) == 1
+            )
         for name, r in rankers.items():
             by_variant[variant][name].append(rank_of(r.predict_proba(s), s.root) == 1)
         a = anomaly_strength(s.x)
         root_not_most_anomalous[ep.fault.fault_type].append(bool(a[s.root] < a.max() - 1e-9))
     out = {
-        "top1_by_variant": {v: {m: {"top1": float(np.mean(x)), "n": len(x)} for m, x in d.items()}
-                            for v, d in by_variant.items()},
-        "root_not_most_anomalous_rate_by_fault_type": {k: float(np.mean(v)) for k, v in
-                                                       sorted(root_not_most_anomalous.items())},
+        "top1_by_variant": {
+            v: {m: {"top1": float(np.mean(x)), "n": len(x)} for m, x in d.items()}
+            for v, d in by_variant.items()
+        },
+        "root_not_most_anomalous_rate_by_fault_type": {
+            k: float(np.mean(v)) for k, v in sorted(root_not_most_anomalous.items())
+        },
     }
     (RESULTS / "error_analysis.json").write_text(json.dumps(out, indent=2))
     print(json.dumps(out, indent=2))

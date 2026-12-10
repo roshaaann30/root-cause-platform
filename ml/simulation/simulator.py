@@ -61,7 +61,9 @@ class Episode:
         return self.topology.names[self.fault.root] if self.fault else None
 
 
-def choose_fault(topo: Topology, rng: np.random.Generator, n_windows: int, fault_type: str | None = None) -> FaultSpec:
+def choose_fault(
+    topo: Topology, rng: np.random.Generator, n_windows: int, fault_type: str | None = None
+) -> FaultSpec:
     dbs = [i for i, k in enumerate(topo.kinds) if k == "database"]
     services = [i for i, k in enumerate(topo.kinds) if k != "database"]
     ft = fault_type or str(rng.choice(FAULT_TYPES))
@@ -173,7 +175,10 @@ def simulate_episode(
         if rng.random() < 0.35:  # noisy neighbour latency blip
             v = int(rng.choice(innocent))
             t0 = int(rng.integers(2, n_windows - 1))
-            blips += [(t, v, float(rng.uniform(1.5, 3.5))) for t in range(t0, min(n_windows, t0 + int(rng.integers(1, 4))))]
+            blips += [
+                (t, v, float(rng.uniform(1.5, 3.5)))
+                for t in range(t0, min(n_windows, t0 + int(rng.integers(1, 4))))
+            ]
             conf_log.append({"type": "latency_blip", "node": topo.names[v], "window": t0})
 
     # partial observability: databases and some services export no host metrics
@@ -185,8 +190,12 @@ def simulate_episode(
             if topo.kinds[v] == "gateway":
                 vol[v] += rate / max(1, sum(k == "gateway" for k in topo.kinds))
             for e in out_edges[v]:
-                vol[e.dst] += vol[v] * e.call_prob * call_mult.get((v, e.dst), 1.0) * (
-                    1 + e.retries * min(prev_err[e.dst], 0.9))
+                vol[e.dst] += (
+                    vol[v]
+                    * e.call_prob
+                    * call_mult.get((v, e.dst), 1.0)
+                    * (1 + e.retries * min(prev_err[e.dst], 0.9))
+                )
         return vol
 
     prev_err = np.zeros(n)
@@ -197,7 +206,12 @@ def simulate_episode(
         for bt, bv, mult in blips:
             if bt == t:
                 eff["lat_mult"][bv] *= mult
-        rate = topo.entry_rps * window_s * (1 + 0.12 * np.sin(2 * np.pi * (t + phase) / 60)) * rng.lognormal(0, 0.05)
+        rate = (
+            topo.entry_rps
+            * window_s
+            * (1 + 0.12 * np.sin(2 * np.pi * (t + phase) / 60))
+            * rng.lognormal(0, 0.05)
+        )
 
         # forward pass: request volumes (retries and call floods amplify traffic)
         vol = rng.poisson(np.maximum(expected_volumes(rate, eff["call_mult"]), 1)).astype(float)
@@ -210,7 +224,9 @@ def simulate_episode(
         err: dict[int, np.ndarray] = {}
         for v in rev:
             m = int(min(MAX_SAMPLES, max(5, vol[v])))
-            own = rng.lognormal(np.log(topo.self_latency_ms[v] * eff["lat_mult"][v]), topo.latency_sigma[v], m)
+            own = rng.lognormal(
+                np.log(topo.self_latency_ms[v] * eff["lat_mult"][v]), topo.latency_sigma[v], m
+            )
             slow = rng.random(m) < eff["lat_add_p"][v]
             own = own + slow * eff["lat_add_ms"][v] * rng.uniform(0.8, 1.2, m)
             e_v = rng.random(m) < np.clip(topo.base_error[v] + eff["err_add"][v], 0, 0.97)

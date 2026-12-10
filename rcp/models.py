@@ -217,7 +217,9 @@ class InvestigationStep(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     investigation_id: Mapped[int] = mapped_column(ForeignKey("investigations.id", ondelete="CASCADE"))
     seq: Mapped[int] = mapped_column(Integer)
-    kind: Mapped[str] = mapped_column(String(32))  # node | tool_call | thought | validation | patch | verification
+    kind: Mapped[str] = mapped_column(
+        String(32)
+    )  # node | tool_call | thought | validation | patch | verification
     title: Mapped[str] = mapped_column(String(256))
     detail: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
@@ -332,11 +334,17 @@ class Job(Base):
     __table_args__ = (
         Index("ix_jobs_claim", "status", "run_after", "priority"),
         # at most one *active* job per idempotency key (completed/failed jobs do not block a re-run)
-        Index("uq_jobs_active_idempotency", "idempotency_key", unique=True,
-              postgresql_where=text("status IN ('queued', 'running', 'retrying')"),
-              sqlite_where=text("status IN ('queued', 'running', 'retrying')")),
-        CheckConstraint("status IN ('queued', 'running', 'retrying', 'completed', 'failed', 'cancelled')",
-                        name="ck_jobs_status"),
+        Index(
+            "uq_jobs_active_idempotency",
+            "idempotency_key",
+            unique=True,
+            postgresql_where=text("status IN ('queued', 'running', 'retrying')"),
+            sqlite_where=text("status IN ('queued', 'running', 'retrying')"),
+        ),
+        CheckConstraint(
+            "status IN ('queued', 'running', 'retrying', 'completed', 'failed', 'cancelled')",
+            name="ck_jobs_status",
+        ),
         CheckConstraint("attempts >= 0 AND max_attempts >= 1", name="ck_jobs_attempts"),
     )
     id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True)

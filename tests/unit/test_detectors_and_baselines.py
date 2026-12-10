@@ -14,10 +14,21 @@ def _cube(fault_at=20):
         for svc in ("a", "b"):
             err = 30 if (svc == "b" and t >= fault_at) else int(rng.integers(0, 2))
             p95 = 400.0 if (svc == "a" and t >= fault_at) else float(50 + rng.normal(0, 2))
-            rows.append({"service": svc, "window_start": pd.Timestamp("2026-01-01", tz="UTC") + pd.Timedelta(seconds=5 * t),
-                         "request_count": 200, "error_count": err, "latency_mean_ms": p95 * 0.5,
-                         "latency_p50_ms": p95 * 0.4, "latency_p95_ms": p95, "latency_p99_ms": p95 * 1.2,
-                         "cpu_percent": 20.0, "memory_mb": 300.0, "deploy_event": False})
+            rows.append(
+                {
+                    "service": svc,
+                    "window_start": pd.Timestamp("2026-01-01", tz="UTC") + pd.Timedelta(seconds=5 * t),
+                    "request_count": 200,
+                    "error_count": err,
+                    "latency_mean_ms": p95 * 0.5,
+                    "latency_p50_ms": p95 * 0.4,
+                    "latency_p95_ms": p95,
+                    "latency_p99_ms": p95 * 1.2,
+                    "cpu_percent": 20.0,
+                    "memory_mb": 300.0,
+                    "deploy_event": False,
+                }
+            )
     return build_cube(pd.DataFrame(rows), ["a", "b"])
 
 

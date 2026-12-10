@@ -19,7 +19,9 @@ Remediation = Literal["patch", "config_change", "rollback", "infrastructure", "n
 
 
 class EvidenceItem(BaseModel):
-    ref: str = Field(description="Evidence reference exactly as returned by a tool, e.g. 'log:42' or 'trace:<id>'")
+    ref: str = Field(
+        description="Evidence reference exactly as returned by a tool, e.g. 'log:42' or 'trace:<id>'"
+    )
     observation: str = Field(description="What this evidence shows, in one sentence")
 
 

@@ -80,18 +80,39 @@ def bootstrap(target: Path, *, force: bool = True) -> str:
     chaos_test.unlink()
     cfg = target / "config" / "services.json"
     cfg_src = cfg.read_text()
-    cfg.write_text(cfg_src.replace('"catalog":   {"port": 8102, "kind": "service", "timeout_s": 1.5}',
-                                   '"catalog":   {"port": 8102, "kind": "service", "timeout_s": 1.0}'))
-    commit_all(target, "Initial import of shopapp services", "Priya Raman <priya@shopapp.dev>", now - timedelta(days=21))
+    cfg.write_text(
+        cfg_src.replace(
+            '"catalog":   {"port": 8102, "kind": "service", "timeout_s": 1.5}',
+            '"catalog":   {"port": 8102, "kind": "service", "timeout_s": 1.0}',
+        )
+    )
+    commit_all(
+        target,
+        "Initial import of shopapp services",
+        "Priya Raman <priya@shopapp.dev>",
+        now - timedelta(days=21),
+    )
 
     (target / "README.md").write_text(README)
-    commit_all(target, "docs: service overview and run instructions", "Priya Raman <priya@shopapp.dev>",
-               now - timedelta(days=9))
+    commit_all(
+        target,
+        "docs: service overview and run instructions",
+        "Priya Raman <priya@shopapp.dev>",
+        now - timedelta(days=9),
+    )
 
     chaos_test.write_text(chaos_src)
-    commit_all(target, "test: cover chaos fault controller", "Leo Fernandes <leo@shopapp.dev>",
-               now - timedelta(days=4))
+    commit_all(
+        target,
+        "test: cover chaos fault controller",
+        "Leo Fernandes <leo@shopapp.dev>",
+        now - timedelta(days=4),
+    )
 
     cfg.write_text(cfg_src)
-    return commit_all(target, "fix(catalog): raise inventory client timeout to 1.5s",
-                      "Leo Fernandes <leo@shopapp.dev>", now - timedelta(hours=26))
+    return commit_all(
+        target,
+        "fix(catalog): raise inventory client timeout to 1.5s",
+        "Leo Fernandes <leo@shopapp.dev>",
+        now - timedelta(hours=26),
+    )

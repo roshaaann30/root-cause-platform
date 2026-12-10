@@ -65,8 +65,13 @@ from services.verification.sandbox import SandboxEnvironmentError, SandboxUnavai
 configure_logging(get_settings().log_level)
 log = get_logger("rcp.api")
 app = FastAPI(title="Software Failure Intelligence API", version="0.1.0")
-app.add_middleware(CORSMiddleware, allow_origins=get_settings().api_cors_origins, allow_credentials=True,
-                   allow_methods=["GET", "POST", "PATCH"], allow_headers=["Authorization", "Content-Type", "X-RCP-CSRF"])
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=get_settings().api_cors_origins,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PATCH"],
+    allow_headers=["Authorization", "Content-Type", "X-RCP-CSRF"],
+)
 # every /api route except /api/health and /api/auth/login requires an authenticated user
 api = APIRouter(dependencies=[Depends(current_user)])
 
@@ -75,7 +80,9 @@ HTTP_LATENCY = Histogram("rcp_api_request_seconds", "API latency", ["route"])
 INVESTIGATIONS = Counter("rcp_investigations_total", "Investigations requested", ["status"])
 JOBS = Gauge("rcp_jobs", "Jobs in the durable queue by status", ["status"])
 PARTITION_BYTES = Gauge("rcp_partition_bytes", "Size of each telemetry partition", ["table", "partition"])
-PARTITION_ROWS = Gauge("rcp_partition_rows_estimate", "Estimated rows per telemetry partition", ["table", "partition"])
+PARTITION_ROWS = Gauge(
+    "rcp_partition_rows_estimate", "Estimated rows per telemetry partition", ["table", "partition"]
+)
 
 if get_settings().embedded_worker:  # development convenience only; production runs `rcp worker`
     from services.worker import start_embedded
@@ -128,8 +135,12 @@ def _sandbox_status() -> str:
 @app.get("/api/health")
 def health(db: Session = Depends(get_db)) -> dict[str, Any]:
     db.execute(select(1))
-    return {"status": "ok", "llm_provider": get_settings().llm_provider, "sandbox": _sandbox_status(),
-            "queue": jobs.queue_depth(db)}
+    return {
+        "status": "ok",
+        "llm_provider": get_settings().llm_provider,
+        "sandbox": _sandbox_status(),
+        "queue": jobs.queue_depth(db),
+    }
 
 
 # ----------------------------------------------------------------------------- auth --
@@ -141,8 +152,14 @@ class LoginBody(BaseModel):
 
 
 def _user_out(u: User) -> dict[str, Any]:
-    return {"id": u.id, "username": u.username, "role": u.role, "is_active": u.is_active,
-            "created_at": u.created_at, "last_login_at": u.last_login_at}
+    return {
+        "id": u.id,
+        "username": u.username,
+        "role": u.role,
+        "is_active": u.is_active,
+        "created_at": u.created_at,
+        "last_login_at": u.last_login_at,
+    }
 
 
 @app.post("/api/auth/login")
@@ -159,16 +176,24 @@ def login(body: LoginBody, response: Response, db: Session = Depends(get_db)) ->
     db.commit()
     out: dict[str, Any] = {"user": _user_out(user), "expires_at": row.expires_at}
     if body.mode == "cookie":
-        response.set_cookie(s.auth_cookie_name, token, max_age=int(ttl.total_seconds()), httponly=True,
-                            secure=s.auth_cookie_secure, samesite="strict", path="/")
+        response.set_cookie(
+            s.auth_cookie_name,
+            token,
+            max_age=int(ttl.total_seconds()),
+            httponly=True,
+            secure=s.auth_cookie_secure,
+            samesite="strict",
+            path="/",
+        )
     else:
         out["token"] = token
     return out
 
 
 @app.post("/api/auth/logout")
-def logout(response: Response, principal: Principal = Depends(current_principal),
-           db: Session = Depends(get_db)) -> dict[str, str]:
+def logout(
+    response: Response, principal: Principal = Depends(current_principal), db: Session = Depends(get_db)
+) -> dict[str, str]:
     revoke_token(db, principal.token)
     audit(db, principal.user, "auth.logout", "user", principal.user.id)
     db.commit()
@@ -195,7 +220,9 @@ class UserUpdate(BaseModel):
 
 
 @app.get("/api/users")
-def list_users(_: User = Depends(require_role("admin")), db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+def list_users(
+    _: User = Depends(require_role("admin")), db: Session = Depends(get_db)
+) -> list[dict[str, Any]]:
     return [_user_out(u) for u in db.scalars(select(User).order_by(User.id))]
 
 
@@ -210,8 +237,12 @@ def add_user(body: NewUser, admin: User = Depends(require_role("admin")), db: Se
 
 
 @app.patch("/api/users/{user_id}")
-def update_user(user_id: int, body: UserUpdate, admin: User = Depends(require_role("admin")),
-                db: Session = Depends(get_db)):
+def update_user(
+    user_id: int,
+    body: UserUpdate,
+    admin: User = Depends(require_role("admin")),
+    db: Session = Depends(get_db),
+):
     u = db.get(User, user_id)
     if u is None:
         raise HTTPException(404, "user not found")
@@ -227,13 +258,28 @@ def update_user(user_id: int, body: UserUpdate, admin: User = Depends(require_ro
 
 
 @app.get("/api/audit")
-def audit_log(limit: int = Query(200, le=1000), action: str | None = None,
-              _: User = Depends(require_role("admin")), db: Session = Depends(get_db)):
+def audit_log(
+    limit: int = Query(200, le=1000),
+    action: str | None = None,
+    _: User = Depends(require_role("admin")),
+    db: Session = Depends(get_db),
+):
     q = select(AuditEvent).order_by(AuditEvent.id.desc()).limit(limit)
     if action:
         q = q.where(AuditEvent.action == action)
-    return [{"id": e.id, "ts": e.ts, "actor": e.actor_username, "action": e.action, "target_type": e.target_type,
-             "target_id": e.target_id, "details": e.details, "hash": e.hash} for e in db.scalars(q)]
+    return [
+        {
+            "id": e.id,
+            "ts": e.ts,
+            "actor": e.actor_username,
+            "action": e.action,
+            "target_type": e.target_type,
+            "target_id": e.target_id,
+            "details": e.details,
+            "hash": e.hash,
+        }
+        for e in db.scalars(q)
+    ]
 
 
 @app.get("/api/audit/verify")
@@ -266,8 +312,11 @@ def overview(db: Session = Depends(get_db)) -> dict[str, Any]:
     for inv in invs:
         if inv.finished_at is not None and inv.status == "completed" and inv.incident_id in by_id:
             diag.append((inv.finished_at - by_id[inv.incident_id].started_at).total_seconds())
-    inv_secs = [float(inv.report["investigation_seconds"]) for inv in invs
-                if inv.report and inv.report.get("investigation_seconds") is not None]
+    inv_secs = [
+        float(inv.report["investigation_seconds"])
+        for inv in invs
+        if inv.report and inv.report.get("investigation_seconds") is not None
+    ]
     approvals = db.scalars(select(Approval)).all()
     results = _load_results()
     model = {}
@@ -275,39 +324,55 @@ def overview(db: Session = Depends(get_db)) -> dict[str, Any]:
         r = results["offline"]
         det = r["detection"][r["best_detector"]]["test"]["event"]
         loc = r["localization"]["methods"]
-        model = {"best_detector": r["best_detector"], "detection_precision": det["precision"],
-                 "detection_recall": det["recall"],
-                 "graphsage_top1": loc["graphsage"]["test"]["top1"]["mean"],
-                 "graphsage_top3": loc["graphsage"]["test"]["top3"]["mean"],
-                 "best_heuristic_top1": max(v["test"]["top1"] for k, v in loc.items() if v["kind"] == "baseline")}
+        model = {
+            "best_detector": r["best_detector"],
+            "detection_precision": det["precision"],
+            "detection_recall": det["recall"],
+            "graphsage_top1": loc["graphsage"]["test"]["top1"]["mean"],
+            "graphsage_top3": loc["graphsage"]["test"]["top3"]["mean"],
+            "best_heuristic_top1": max(v["test"]["top1"] for k, v in loc.items() if v["kind"] == "baseline"),
+        }
     sev: dict[str, int] = defaultdict(int)
     for i in incidents:
         sev[i.severity] += 1
-    windows = db.execute(select(ServiceWindow.window_start, func.sum(ServiceWindow.request_count),
-                                func.sum(ServiceWindow.error_count))
-                         .group_by(ServiceWindow.window_start).order_by(ServiceWindow.window_start)).all()
+    windows = db.execute(
+        select(
+            ServiceWindow.window_start,
+            func.sum(ServiceWindow.request_count),
+            func.sum(ServiceWindow.error_count),
+        )
+        .group_by(ServiceWindow.window_start)
+        .order_by(ServiceWindow.window_start)
+    ).all()
     anomalies = db.execute(select(Anomaly.window_start, func.count()).group_by(Anomaly.window_start)).all()
     an_map = {w: c for w, c in anomalies}
     return {
-        "totals": {"incidents": len(incidents),
-                   "open_incidents": sum(i.status not in ("resolved",) for i in incidents),
-                   "active_investigations": sum(i.status in ("queued", "running", "retrying") for i in invs),
-                   "anomalies": db.scalar(select(func.count()).select_from(Anomaly)),
-                   "services": db.scalar(select(func.count()).select_from(Service)),
-                   "verified_patches": db.scalar(select(func.count()).select_from(Patch).where(
-                       Patch.status.in_(["verified", "approved"]))),
-                   "spans": db.scalar(select(func.count()).select_from(Span)),
-                   "logs": db.scalar(select(func.count()).select_from(LogRecord))},
+        "totals": {
+            "incidents": len(incidents),
+            "open_incidents": sum(i.status not in ("resolved",) for i in incidents),
+            "active_investigations": sum(i.status in ("queued", "running", "retrying") for i in invs),
+            "anomalies": db.scalar(select(func.count()).select_from(Anomaly)),
+            "services": db.scalar(select(func.count()).select_from(Service)),
+            "verified_patches": db.scalar(
+                select(func.count()).select_from(Patch).where(Patch.status.in_(["verified", "approved"]))
+            ),
+            "spans": db.scalar(select(func.count()).select_from(Span)),
+            "logs": db.scalar(select(func.count()).select_from(LogRecord)),
+        },
         "mttr_seconds": mttr,
         "mean_time_to_diagnosis_seconds": float(np.mean(diag)) if diag else None,
         "mean_investigation_seconds": float(np.mean(inv_secs)) if inv_secs else None,
-        "fix_acceptance_rate": (sum(a.decision == "approved" for a in approvals) / len(approvals)) if approvals else None,
+        "fix_acceptance_rate": (sum(a.decision == "approved" for a in approvals) / len(approvals))
+        if approvals
+        else None,
         "human_decisions": len(approvals),
         "severity": dict(sev),
         "model": model,
         "recent_incidents": [ser.incident_brief(i) for i in incidents[:8]],
-        "traffic": [{"t": w, "requests": int(r or 0), "errors": int(e or 0), "anomalies": an_map.get(w, 0)}
-                    for w, r, e in windows],
+        "traffic": [
+            {"t": w, "requests": int(r or 0), "errors": int(e or 0), "anomalies": an_map.get(w, 0)}
+            for w, r, e in windows
+        ],
     }
 
 
@@ -325,45 +390,80 @@ def get_incident(incident_id: int, db: Session = Depends(get_db)) -> dict[str, A
     inc = db.get(Incident, incident_id)
     if inc is None:
         raise HTTPException(404, "incident not found")
-    loc = {r.method: r.ranking for r in db.scalars(select(LocalizationResult).where(
-        LocalizationResult.incident_id == incident_id))}
+    loc = {
+        r.method: r.ranking
+        for r in db.scalars(select(LocalizationResult).where(LocalizationResult.incident_id == incident_id))
+    }
     lo = inc.started_at - timedelta(minutes=2)
     hi = inc.started_at + timedelta(minutes=3)
     series: dict[str, list[dict]] = defaultdict(list)
-    for w in db.scalars(select(ServiceWindow).where(ServiceWindow.window_start.between(lo, hi))
-                        .order_by(ServiceWindow.window_start)):
-        series[w.service].append({"t": w.window_start, "error_rate": w.error_count / max(1, w.request_count),
-                                  "p95_ms": w.latency_p95_ms, "requests": w.request_count, "cpu": w.cpu_percent,
-                                  "memory_mb": w.memory_mb, "deploy": w.deploy_event})
+    for w in db.scalars(
+        select(ServiceWindow)
+        .where(ServiceWindow.window_start.between(lo, hi))
+        .order_by(ServiceWindow.window_start)
+    ):
+        series[w.service].append(
+            {
+                "t": w.window_start,
+                "error_rate": w.error_count / max(1, w.request_count),
+                "p95_ms": w.latency_p95_ms,
+                "requests": w.request_count,
+                "cpu": w.cpu_percent,
+                "memory_mb": w.memory_mb,
+                "deploy": w.deploy_event,
+            }
+        )
     deploys = []
     last_commit: dict[str, str] = {}
-    for d in db.scalars(select(Deployment).where(Deployment.deployed_at <= hi).order_by(Deployment.deployed_at)):
+    for d in db.scalars(
+        select(Deployment).where(Deployment.deployed_at <= hi).order_by(Deployment.deployed_at)
+    ):
         changed = last_commit.get(d.service) not in (None, d.commit_hash)
         last_commit[d.service] = d.commit_hash
         if changed and d.deployed_at >= lo - timedelta(minutes=30):
             deploys.append(d)  # only deployments that changed what a service runs
-    invs = db.scalars(select(Investigation).where(Investigation.incident_id == incident_id)
-                      .order_by(Investigation.id.desc())).all()
+    invs = db.scalars(
+        select(Investigation)
+        .where(Investigation.incident_id == incident_id)
+        .order_by(Investigation.id.desc())
+    ).all()
     label = db.get(FaultInjection, inc.injection_id) if inc.injection_id else None
-    return {**ser.incident_brief(inc), "summary": inc.summary,
-            "anomalies": [ser.anomaly(a) for a in sorted(inc.anomalies, key=lambda a: a.window_start)],
-            "localization": loc, "series": series,
-            "deployments": [{"service": d.service, "commit": d.commit_hash, "deployed_at": d.deployed_at}
-                            for d in deploys],
-            "investigations": [ser.investigation(i, with_steps=False) for i in invs],
-            "evaluation_label": {"scenario": label.scenario, "fault_type": label.fault_type,
-                                 "root_cause": label.target_service, "started_at": label.started_at}
-            if label else None}
+    return {
+        **ser.incident_brief(inc),
+        "summary": inc.summary,
+        "anomalies": [ser.anomaly(a) for a in sorted(inc.anomalies, key=lambda a: a.window_start)],
+        "localization": loc,
+        "series": series,
+        "deployments": [
+            {"service": d.service, "commit": d.commit_hash, "deployed_at": d.deployed_at} for d in deploys
+        ],
+        "investigations": [ser.investigation(i, with_steps=False) for i in invs],
+        "evaluation_label": {
+            "scenario": label.scenario,
+            "fault_type": label.fault_type,
+            "root_cause": label.target_service,
+            "started_at": label.started_at,
+        }
+        if label
+        else None,
+    }
 
 
 @api.get("/api/incidents/{incident_id}/logs")
-def incident_logs(incident_id: int, service: str | None = None, level: str | None = None,
-                  q: str | None = None, limit: int = Query(100, le=500), db: Session = Depends(get_db)):
+def incident_logs(
+    incident_id: int,
+    service: str | None = None,
+    level: str | None = None,
+    q: str | None = None,
+    limit: int = Query(100, le=500),
+    db: Session = Depends(get_db),
+):
     inc = db.get(Incident, incident_id)
     if inc is None:
         raise HTTPException(404, "incident not found")
-    stmt = select(LogRecord).where(LogRecord.ts.between(inc.started_at - timedelta(seconds=30),
-                                                         inc.started_at + timedelta(minutes=3)))
+    stmt = select(LogRecord).where(
+        LogRecord.ts.between(inc.started_at - timedelta(seconds=30), inc.started_at + timedelta(minutes=3))
+    )
     if service:
         stmt = stmt.where(LogRecord.service == service)
     if level:
@@ -371,8 +471,19 @@ def incident_logs(incident_id: int, service: str | None = None, level: str | Non
     if q:
         stmt = stmt.where(LogRecord.message.ilike(f"%{q}%"))
     rows = db.scalars(stmt.order_by(LogRecord.ts.desc()).limit(limit)).all()
-    return [{"id": r.id, "ref": f"log:{r.id}", "ts": r.ts, "service": r.service, "level": r.level,
-             "message": r.message, "trace_id": r.trace_id, "exception": r.exception} for r in rows]
+    return [
+        {
+            "id": r.id,
+            "ref": f"log:{r.id}",
+            "ts": r.ts,
+            "service": r.service,
+            "level": r.level,
+            "message": r.message,
+            "trace_id": r.trace_id,
+            "exception": r.exception,
+        }
+        for r in rows
+    ]
 
 
 @api.get("/api/logs/{log_id}")
@@ -380,8 +491,17 @@ def get_log(log_id: int, db: Session = Depends(get_db)):
     r = db.get(LogRecord, log_id)
     if r is None:
         raise HTTPException(404, "log not found")
-    return {"id": r.id, "ts": r.ts, "service": r.service, "level": r.level, "message": r.message,
-            "trace_id": r.trace_id, "span_id": r.span_id, "exception": r.exception, "attributes": r.attributes}
+    return {
+        "id": r.id,
+        "ts": r.ts,
+        "service": r.service,
+        "level": r.level,
+        "message": r.message,
+        "trace_id": r.trace_id,
+        "span_id": r.span_id,
+        "exception": r.exception,
+        "attributes": r.attributes,
+    }
 
 
 @api.get("/api/traces/{trace_id}")
@@ -390,12 +510,26 @@ def get_trace(trace_id: str, db: Session = Depends(get_db)):
     if not spans:
         raise HTTPException(404, "trace not found")
     t0 = spans[0].start_time
-    return {"trace_id": trace_id, "spans": [
-        {"span_id": s.span_id, "parent_span_id": s.parent_span_id, "service": s.service, "name": s.name,
-         "kind": s.kind, "offset_ms": (s.start_time - t0).total_seconds() * 1000, "duration_ms": s.duration_ms,
-         "status": s.status_code, "http_status": s.http_status, "peer": s.peer_service,
-         "exception": s.attributes.get("exception.type"), "exception_message": s.attributes.get("exception.message")}
-        for s in spans]}
+    return {
+        "trace_id": trace_id,
+        "spans": [
+            {
+                "span_id": s.span_id,
+                "parent_span_id": s.parent_span_id,
+                "service": s.service,
+                "name": s.name,
+                "kind": s.kind,
+                "offset_ms": (s.start_time - t0).total_seconds() * 1000,
+                "duration_ms": s.duration_ms,
+                "status": s.status_code,
+                "http_status": s.http_status,
+                "peer": s.peer_service,
+                "exception": s.attributes.get("exception.type"),
+                "exception_message": s.attributes.get("exception.message"),
+            }
+            for s in spans
+        ],
+    }
 
 
 # ---------------------------------------------------------------------------- graph --
@@ -403,12 +537,18 @@ def get_trace(trace_id: str, db: Session = Depends(get_db)):
 def service_graph(incident_id: int | None = None, db: Session = Depends(get_db)) -> dict[str, Any]:
     services = db.scalars(select(Service)).all()
     deps = db.scalars(select(Dependency)).all()
-    inc = db.get(Incident, incident_id) if incident_id else db.scalars(
-        select(Incident).order_by(Incident.started_at.desc())).first()
+    inc = (
+        db.get(Incident, incident_id)
+        if incident_id
+        else db.scalars(select(Incident).order_by(Incident.started_at.desc())).first()
+    )
     probs: dict[str, float] = {}
     if inc:
-        r = db.scalars(select(LocalizationResult).where(LocalizationResult.incident_id == inc.id,
-                                                        LocalizationResult.method == "graphsage")).first()
+        r = db.scalars(
+            select(LocalizationResult).where(
+                LocalizationResult.incident_id == inc.id, LocalizationResult.method == "graphsage"
+            )
+        ).first()
         if r:
             probs = {x["service"]: x["score"] for x in r.ranking}
     health: dict[str, dict] = {}
@@ -416,42 +556,85 @@ def service_graph(incident_id: int | None = None, db: Session = Depends(get_db))
     if inc:
         lo, hi = inc.started_at, inc.started_at + timedelta(minutes=2)
         for row in db.execute(
-                select(ServiceWindow.service, func.sum(ServiceWindow.request_count), func.sum(ServiceWindow.error_count),
-                       func.avg(ServiceWindow.latency_p95_ms)).where(ServiceWindow.window_start.between(lo, hi))
-                .group_by(ServiceWindow.service)):
+            select(
+                ServiceWindow.service,
+                func.sum(ServiceWindow.request_count),
+                func.sum(ServiceWindow.error_count),
+                func.avg(ServiceWindow.latency_p95_ms),
+            )
+            .where(ServiceWindow.window_start.between(lo, hi))
+            .group_by(ServiceWindow.service)
+        ):
             svc, req, err, p95 = str(row[0]), int(row[1] or 0), int(row[2] or 0), float(row[3] or 0)
             health[svc] = {"error_rate": err / max(1, req), "p95_ms": p95, "requests": req}
         for row in db.execute(
-                select(Span.service, Span.peer_service, func.count(),
-                       func.sum(case((Span.status_code == "ERROR", 1), else_=0)))
-                .where(Span.kind == "CLIENT", Span.start_time.between(lo, hi)).group_by(Span.service, Span.peer_service)):
+            select(
+                Span.service,
+                Span.peer_service,
+                func.count(),
+                func.sum(case((Span.status_code == "ERROR", 1), else_=0)),
+            )
+            .where(Span.kind == "CLIENT", Span.start_time.between(lo, hi))
+            .group_by(Span.service, Span.peer_service)
+        ):
             edge_err[(str(row[0]), str(row[1]))] = {"calls": int(row[2]), "errors": int(row[3] or 0)}
     return {
         "incident_id": inc.id if inc else None,
-        "nodes": [{"id": s.name, "kind": s.kind, "fault_probability": probs.get(s.name),
-                   "health": health.get(s.name)} for s in services],
-        "edges": [{"source": d.source, "target": d.target, "call_count": d.call_count,
-                   **edge_err.get((d.source, d.target), {"calls": 0, "errors": 0})} for d in deps],
+        "nodes": [
+            {
+                "id": s.name,
+                "kind": s.kind,
+                "fault_probability": probs.get(s.name),
+                "health": health.get(s.name),
+            }
+            for s in services
+        ],
+        "edges": [
+            {
+                "source": d.source,
+                "target": d.target,
+                "call_count": d.call_count,
+                **edge_err.get((d.source, d.target), {"calls": 0, "errors": 0}),
+            }
+            for d in deps
+        ],
     }
 
 
 # ------------------------------------------------------------------- investigations --
 @api.post("/api/incidents/{incident_id}/investigate", status_code=202)
-def investigate(incident_id: int, user: User = Depends(require_role("reviewer")),
-                db: Session = Depends(get_db)) -> dict[str, Any]:
+def investigate(
+    incident_id: int, user: User = Depends(require_role("reviewer")), db: Session = Depends(get_db)
+) -> dict[str, Any]:
     """Durably enqueue an investigation. One active investigation per incident: a concurrent or repeated
     request returns the existing one (idempotency key + partial unique index)."""
     if db.get(Incident, incident_id) is None:
         raise HTTPException(404, "incident not found")
     inv = start_investigation(db, incident_id, commit=False)
-    q = jobs.enqueue(db, "investigation", {"investigation_id": inv.id},
-                     idempotency_key=f"investigation:incident:{incident_id}",
-                     max_attempts=get_settings().job_max_attempts, requested_by_user_id=user.id)
+    q = jobs.enqueue(
+        db,
+        "investigation",
+        {"investigation_id": inv.id},
+        idempotency_key=f"investigation:incident:{incident_id}",
+        max_attempts=get_settings().job_max_attempts,
+        requested_by_user_id=user.id,
+    )
     if not q.created:
         db.rollback()  # discard the new investigation row; report the one already in flight
-        return {"investigation_id": q.job.payload["investigation_id"], "job_id": q.job.id, "status": q.job.status,
-                "deduplicated": True}
-    audit(db, user, "investigation.requested", "incident", incident_id, {"investigation_id": inv.id, "job_id": q.job.id})
+        return {
+            "investigation_id": q.job.payload["investigation_id"],
+            "job_id": q.job.id,
+            "status": q.job.status,
+            "deduplicated": True,
+        }
+    audit(
+        db,
+        user,
+        "investigation.requested",
+        "incident",
+        incident_id,
+        {"investigation_id": inv.id, "job_id": q.job.id},
+    )
     db.commit()
     INVESTIGATIONS.labels("queued").inc()
     return {"investigation_id": inv.id, "job_id": q.job.id, "status": "queued", "deduplicated": False}
@@ -459,8 +642,10 @@ def investigate(incident_id: int, user: User = Depends(require_role("reviewer"))
 
 @api.get("/api/investigations")
 def list_investigations(db: Session = Depends(get_db)):
-    return [ser.investigation(i, with_steps=False)
-            for i in db.scalars(select(Investigation).order_by(Investigation.id.desc()))]
+    return [
+        ser.investigation(i, with_steps=False)
+        for i in db.scalars(select(Investigation).order_by(Investigation.id.desc()))
+    ]
 
 
 @api.get("/api/investigations/{inv_id}")
@@ -468,7 +653,9 @@ def get_investigation(inv_id: int, db: Session = Depends(get_db)):
     inv = db.get(Investigation, inv_id)
     if inv is None:
         raise HTTPException(404, "investigation not found")
-    patches = db.scalars(select(Patch).where(Patch.investigation_id == inv_id).order_by(Patch.iteration)).all()
+    patches = db.scalars(
+        select(Patch).where(Patch.investigation_id == inv_id).order_by(Patch.iteration)
+    ).all()
     return {**ser.investigation(inv), "patches": [ser.patch(p) for p in patches]}
 
 
@@ -482,9 +669,11 @@ async def investigation_events(inv_id: int, request: Request):
             if await request.is_disconnected():
                 return
             with SessionLocal() as s:
-                steps = s.scalars(select(InvestigationStep).where(InvestigationStep.investigation_id == inv_id,
-                                                                  InvestigationStep.seq > last)
-                                  .order_by(InvestigationStep.seq)).all()
+                steps = s.scalars(
+                    select(InvestigationStep)
+                    .where(InvestigationStep.investigation_id == inv_id, InvestigationStep.seq > last)
+                    .order_by(InvestigationStep.seq)
+                ).all()
                 inv = s.get(Investigation, inv_id)
                 for st in steps:
                     last = st.seq
@@ -517,9 +706,19 @@ def get_patch(patch_id: int, db: Session = Depends(get_db)):
     if p is None:
         raise HTTPException(404, "patch not found")
     approvals = db.scalars(select(Approval).where(Approval.patch_id == patch_id)).all()
-    return {**ser.patch(p, with_log=True), "approvals": [
-        {"decision": a.decision, "reviewer": a.reviewer, "reviewer_user_id": a.reviewer_user_id,
-         "comment": a.comment, "created_at": a.created_at} for a in approvals]}
+    return {
+        **ser.patch(p, with_log=True),
+        "approvals": [
+            {
+                "decision": a.decision,
+                "reviewer": a.reviewer,
+                "reviewer_user_id": a.reviewer_user_id,
+                "comment": a.comment,
+                "created_at": a.created_at,
+            }
+            for a in approvals
+        ],
+    }
 
 
 @api.post("/api/patches/{patch_id}/verify", status_code=202)
@@ -527,8 +726,14 @@ def reverify(patch_id: int, user: User = Depends(require_role("reviewer")), db: 
     p = db.get(Patch, patch_id)
     if p is None:
         raise HTTPException(404, "patch not found")
-    q = jobs.enqueue(db, "verification", {"patch_id": patch_id}, idempotency_key=f"verification:patch:{patch_id}",
-                     max_attempts=get_settings().job_max_attempts, requested_by_user_id=user.id)
+    q = jobs.enqueue(
+        db,
+        "verification",
+        {"patch_id": patch_id},
+        idempotency_key=f"verification:patch:{patch_id}",
+        max_attempts=get_settings().job_max_attempts,
+        requested_by_user_id=user.id,
+    )
     if q.created:
         audit(db, user, "patch.reverify_requested", "patch", patch_id, {"job_id": q.job.id})
     db.commit()
@@ -552,8 +757,12 @@ def get_job(job_id: int, db: Session = Depends(get_db)):
 
 
 @api.post("/api/patches/{patch_id}/approve")
-def approve(patch_id: int, body: Decision, user: User = Depends(require_role("reviewer")),
-            db: Session = Depends(get_db)):
+def approve(
+    patch_id: int,
+    body: Decision,
+    user: User = Depends(require_role("reviewer")),
+    db: Session = Depends(get_db),
+):
     try:
         p = decide(db, get_settings().target_repo, patch_id, "approved", user, body.comment)
     except ApprovalForbidden as exc:
@@ -565,8 +774,12 @@ def approve(patch_id: int, body: Decision, user: User = Depends(require_role("re
 
 
 @api.post("/api/patches/{patch_id}/decline")
-def decline(patch_id: int, body: Decision, user: User = Depends(require_role("reviewer")),
-            db: Session = Depends(get_db)):
+def decline(
+    patch_id: int,
+    body: Decision,
+    user: User = Depends(require_role("reviewer")),
+    db: Session = Depends(get_db),
+):
     try:
         p = decide(db, get_settings().target_repo, patch_id, "declined", user, body.comment)
     except ApprovalForbidden as exc:
@@ -588,7 +801,9 @@ def evaluation() -> dict[str, Any]:
 
 @api.get("/api/services")
 def list_services(db: Session = Depends(get_db)):
-    return [{"name": s.name, "kind": s.kind, "source_path": s.source_path} for s in db.scalars(select(Service))]
+    return [
+        {"name": s.name, "kind": s.kind, "source_path": s.source_path} for s in db.scalars(select(Service))
+    ]
 
 
 app.include_router(api)

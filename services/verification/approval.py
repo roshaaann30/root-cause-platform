@@ -34,19 +34,32 @@ def promote_to_staging(repo: Path, patch: Patch, reviewer: str) -> str:
     wt = tmp / "wt"
     try:
         _git(repo, "worktree", "add", "-q", "-b", branch, str(wt), patch.base_commit)
-        r = subprocess.run(["git", "apply", "-p1", "-"], cwd=wt, input=patch.diff, capture_output=True, text=True)
+        r = subprocess.run(
+            ["git", "apply", "-p1", "-"], cwd=wt, input=patch.diff, capture_output=True, text=True
+        )
         if r.returncode != 0:
             raise ApprovalError(f"patch no longer applies: {r.stderr[:300]}")
         _git(wt, "add", "-A")
-        _git(wt, "-c", "user.name=RCP Platform", "-c", "user.email=rcp@localhost", "commit", "-q", "-m",
-             f"fix: automated remediation for incident {patch.incident_id} (patch {patch.id})\n\n"
-             f"{patch.rationale}\n\nVerified-in-sandbox: yes\nApproved-by: {reviewer} (authenticated)")
+        _git(
+            wt,
+            "-c",
+            "user.name=RCP Platform",
+            "-c",
+            "user.email=rcp@localhost",
+            "commit",
+            "-q",
+            "-m",
+            f"fix: automated remediation for incident {patch.incident_id} (patch {patch.id})\n\n"
+            f"{patch.rationale}\n\nVerified-in-sandbox: yes\nApproved-by: {reviewer} (authenticated)",
+        )
         return branch
     except ApprovalError:
         subprocess.run(["git", "-C", str(repo), "branch", "-D", branch], capture_output=True)
         raise
     finally:
-        subprocess.run(["git", "-C", str(repo), "worktree", "remove", "--force", str(wt)], capture_output=True)
+        subprocess.run(
+            ["git", "-C", str(repo), "worktree", "remove", "--force", str(wt)], capture_output=True
+        )
         shutil.rmtree(tmp, ignore_errors=True)
 
 
@@ -54,7 +67,9 @@ class ApprovalForbidden(ApprovalError):
     pass
 
 
-def decide(session: Session, repo: Path, patch_id: int, decision: str, reviewer: User, comment: str | None) -> Patch:
+def decide(
+    session: Session, repo: Path, patch_id: int, decision: str, reviewer: User, comment: str | None
+) -> Patch:
     """Record a human decision. ``reviewer`` must be the *authenticated* user; the patch row is locked
     (SELECT ... FOR UPDATE) so two concurrent decisions cannot both succeed."""
     if not has_role(reviewer, "reviewer"):
@@ -75,10 +90,27 @@ def decide(session: Session, repo: Path, patch_id: int, decision: str, reviewer:
             inc.status = "resolved"
             inc.resolved_at = datetime.now(UTC)
     patch.status = decision
-    session.add(Approval(patch_id=patch.id, decision=decision, reviewer=reviewer.username,
-                         reviewer_user_id=reviewer.id, comment=comment))
-    audit(session, reviewer, f"patch.{decision}", "patch", patch.id,
-          {"incident_id": patch.incident_id, "staging_branch": patch.staging_branch, "comment": comment,
-           "diff_sha256": hashlib.sha256(patch.diff.encode()).hexdigest()})
+    session.add(
+        Approval(
+            patch_id=patch.id,
+            decision=decision,
+            reviewer=reviewer.username,
+            reviewer_user_id=reviewer.id,
+            comment=comment,
+        )
+    )
+    audit(
+        session,
+        reviewer,
+        f"patch.{decision}",
+        "patch",
+        patch.id,
+        {
+            "incident_id": patch.incident_id,
+            "staging_branch": patch.staging_branch,
+            "comment": comment,
+            "diff_sha256": hashlib.sha256(patch.diff.encode()).hexdigest(),
+        },
+    )
     session.commit()
     return patch

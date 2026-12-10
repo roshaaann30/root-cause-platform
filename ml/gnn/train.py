@@ -91,10 +91,16 @@ class Ranker:
         path.parent.mkdir(parents=True, exist_ok=True)
         cfg = asdict(self.cfg)
         cfg["directions"] = list(cfg["directions"])
-        torch.save({"state": self.model.state_dict(), "cfg": cfg,
-                    "scaler_mean": torch.from_numpy(np.asarray(self.scaler.mean, dtype=np.float64)),
-                    "scaler_std": torch.from_numpy(np.asarray(self.scaler.std, dtype=np.float64)),
-                    "feature_names": list(FEATURE_NAMES)}, path)
+        torch.save(
+            {
+                "state": self.model.state_dict(),
+                "cfg": cfg,
+                "scaler_mean": torch.from_numpy(np.asarray(self.scaler.mean, dtype=np.float64)),
+                "scaler_std": torch.from_numpy(np.asarray(self.scaler.std, dtype=np.float64)),
+                "feature_names": list(FEATURE_NAMES),
+            },
+            path,
+        )
         write_metadata(path, "torch-state", {"model": self.cfg.model, "feature_names": list(FEATURE_NAMES)})
 
     @classmethod
@@ -106,12 +112,16 @@ class Ranker:
         try:
             blob = torch.load(path, weights_only=True, map_location="cpu")
         except pickle.UnpicklingError as exc:  # legacy files that pickled numpy arrays
-            raise ModelCompatibilityError(f"{path.name}: legacy (unsafe) serialization format; {RETRAIN_HINT}") from exc
+            raise ModelCompatibilityError(
+                f"{path.name}: legacy (unsafe) serialization format; {RETRAIN_HINT}"
+            ) from exc
         cfg_d: dict[str, Any] = dict(blob["cfg"])
         cfg_d["directions"] = tuple(cfg_d["directions"])
         cfg = TrainConfig(**cfg_d)
         if list(blob["feature_names"]) != list(FEATURE_NAMES):
-            raise ModelCompatibilityError("feature schema changed since this model was trained; " + RETRAIN_HINT)
+            raise ModelCompatibilityError(
+                "feature schema changed since this model was trained; " + RETRAIN_HINT
+            )
         model = _make(cfg)
         model.load_state_dict(blob["state"])
         return cls(cfg, model, Scaler(blob["scaler_mean"].numpy(), blob["scaler_std"].numpy()))

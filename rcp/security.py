@@ -58,7 +58,9 @@ def hash_password(password: str) -> str:
     if len(password) < MIN_PASSWORD_LENGTH:
         raise ValueError(f"password must be at least {MIN_PASSWORD_LENGTH} characters")
     salt = secrets.token_bytes(16)
-    digest = hashlib.scrypt(password.encode(), salt=salt, n=_SCRYPT_N, r=_SCRYPT_R, p=_SCRYPT_P, maxmem=_MAXMEM)
+    digest = hashlib.scrypt(
+        password.encode(), salt=salt, n=_SCRYPT_N, r=_SCRYPT_R, p=_SCRYPT_P, maxmem=_MAXMEM
+    )
     return f"scrypt${_SCRYPT_N}${_SCRYPT_R}${_SCRYPT_P}${_b64(salt)}${_b64(digest)}"
 
 
@@ -68,8 +70,15 @@ def verify_password(password: str, encoded: str) -> bool:
         if algo != "scrypt":
             return False
         expected = _unb64(digest)
-        actual = hashlib.scrypt(password.encode(), salt=_unb64(salt), n=int(n), r=int(r), p=int(p), maxmem=_MAXMEM,
-                                dklen=len(expected))
+        actual = hashlib.scrypt(
+            password.encode(),
+            salt=_unb64(salt),
+            n=int(n),
+            r=int(r),
+            p=int(p),
+            maxmem=_MAXMEM,
+            dklen=len(expected),
+        )
     except (ValueError, TypeError):
         return False
     return hmac.compare_digest(actual, expected)
@@ -87,10 +96,16 @@ def has_role(user: User, minimum: str) -> bool:
     return user.is_active and ROLE_RANK.get(user.role, -1) >= ROLE_RANK[minimum]
 
 
-def create_user(session: Session, username: str, password: str, role: str, *, actor: User | None = None) -> User:
+def create_user(
+    session: Session, username: str, password: str, role: str, *, actor: User | None = None
+) -> User:
     if role not in ROLES:
         raise ValueError(f"role must be one of {ROLES}")
-    if not username or len(username) > 64 or not username.replace("-", "").replace("_", "").replace(".", "").isalnum():
+    if (
+        not username
+        or len(username) > 64
+        or not username.replace("-", "").replace("_", "").replace(".", "").isalnum()
+    ):
         raise ValueError("username must be 1-64 characters of letters, digits, '.', '-' or '_'")
     if session.scalar(select(User).where(User.username == username)) is not None:
         raise ValueError(f"user {username!r} already exists")
@@ -106,7 +121,9 @@ def authenticate(session: Session, username: str, password: str) -> User:
     user = session.scalar(select(User).where(User.username == username).with_for_update())
     if user is None:
         verify_password(password, _DUMMY_HASH)
-        audit(session, None, "auth.login_failed", "user", None, {"username": username[:64], "reason": "unknown"})
+        audit(
+            session, None, "auth.login_failed", "user", None, {"username": username[:64], "reason": "unknown"}
+        )
         raise AuthError("invalid credentials")
     if user.locked_until is not None and _aware(user.locked_until) > now:
         audit(session, None, "auth.login_failed", "user", user.id, {"username": username, "reason": "locked"})
@@ -124,9 +141,13 @@ def authenticate(session: Session, username: str, password: str) -> User:
     return user
 
 
-def issue_token(session: Session, user: User, ttl: timedelta, label: str | None = None) -> tuple[str, ApiToken]:
+def issue_token(
+    session: Session, user: User, ttl: timedelta, label: str | None = None
+) -> tuple[str, ApiToken]:
     token = "rcp_" + secrets.token_urlsafe(32)
-    row = ApiToken(user_id=user.id, token_hash=token_digest(token), expires_at=datetime.now(UTC) + ttl, label=label)
+    row = ApiToken(
+        user_id=user.id, token_hash=token_digest(token), expires_at=datetime.now(UTC) + ttl, label=label
+    )
     session.add(row)
     session.flush()
     return token, row
@@ -145,13 +166,19 @@ def resolve_token(session: Session, token: str) -> User | None:
 
 
 def revoke_token(session: Session, token: str) -> None:
-    session.execute(update(ApiToken).where(ApiToken.token_hash == token_digest(token), ApiToken.revoked_at.is_(None))
-                    .values(revoked_at=datetime.now(UTC)))
+    session.execute(
+        update(ApiToken)
+        .where(ApiToken.token_hash == token_digest(token), ApiToken.revoked_at.is_(None))
+        .values(revoked_at=datetime.now(UTC))
+    )
 
 
 def revoke_user_tokens(session: Session, user_id: int) -> int:
-    res = session.execute(update(ApiToken).where(ApiToken.user_id == user_id, ApiToken.revoked_at.is_(None))
-                          .values(revoked_at=datetime.now(UTC)))
+    res = session.execute(
+        update(ApiToken)
+        .where(ApiToken.user_id == user_id, ApiToken.revoked_at.is_(None))
+        .values(revoked_at=datetime.now(UTC))
+    )
     return int(getattr(res, "rowcount", 0) or 0)
 
 
@@ -160,20 +187,43 @@ def _aware(dt: datetime) -> datetime:
 
 
 # --------------------------------------------------------------------------------- audit --
-def _canonical(ts: datetime, actor_id: int | None, actor_name: str | None, action: str, target_type: str | None,
-               target_id: str | None, details: dict[str, Any]) -> str:
-    return json.dumps({"ts": _aware(ts).astimezone(UTC).isoformat(timespec="microseconds"), "actor_user_id": actor_id,
-                       "actor_username": actor_name, "action": action, "target_type": target_type,
-                       "target_id": target_id, "details": details}, sort_keys=True, separators=(",", ":"),
-                      default=str)
+def _canonical(
+    ts: datetime,
+    actor_id: int | None,
+    actor_name: str | None,
+    action: str,
+    target_type: str | None,
+    target_id: str | None,
+    details: dict[str, Any],
+) -> str:
+    return json.dumps(
+        {
+            "ts": _aware(ts).astimezone(UTC).isoformat(timespec="microseconds"),
+            "actor_user_id": actor_id,
+            "actor_username": actor_name,
+            "action": action,
+            "target_type": target_type,
+            "target_id": target_id,
+            "details": details,
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+        default=str,
+    )
 
 
 def _event_hash(prev: str, canonical: str) -> str:
     return hashlib.sha256((prev + canonical).encode()).hexdigest()
 
 
-def audit(session: Session, actor: User | None, action: str, target_type: str | None = None,
-          target_id: int | str | None = None, details: dict[str, Any] | None = None) -> AuditEvent:
+def audit(
+    session: Session,
+    actor: User | None,
+    action: str,
+    target_type: str | None = None,
+    target_id: int | str | None = None,
+    details: dict[str, Any] | None = None,
+) -> AuditEvent:
     """Append an audit event in the caller's transaction (commits/rolls back with the action)."""
     if session.get_bind().dialect.name == "postgresql":
         session.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": _AUDIT_LOCK_KEY})
@@ -181,11 +231,20 @@ def audit(session: Session, actor: User | None, action: str, target_type: str | 
     ts = datetime.now(UTC)
     details = json.loads(json.dumps(details or {}, default=str))
     tid = None if target_id is None else str(target_id)
-    canonical = _canonical(ts, actor.id if actor else None, actor.username if actor else None, action, target_type,
-                           tid, details)
-    ev = AuditEvent(ts=ts, actor_user_id=actor.id if actor else None, actor_username=actor.username if actor else None,
-                    action=action, target_type=target_type, target_id=tid, details=details, prev_hash=prev,
-                    hash=_event_hash(prev, canonical))
+    canonical = _canonical(
+        ts, actor.id if actor else None, actor.username if actor else None, action, target_type, tid, details
+    )
+    ev = AuditEvent(
+        ts=ts,
+        actor_user_id=actor.id if actor else None,
+        actor_username=actor.username if actor else None,
+        action=action,
+        target_type=target_type,
+        target_id=tid,
+        details=details,
+        prev_hash=prev,
+        hash=_event_hash(prev, canonical),
+    )
     session.add(ev)
     session.flush()
     return ev
@@ -204,9 +263,12 @@ def verify_audit_chain(session: Session) -> ChainReport:
     for ev in session.scalars(select(AuditEvent).order_by(AuditEvent.id)):
         n += 1
         if ev.prev_hash != prev:
-            return ChainReport(False, n, ev.id, "prev_hash does not match the preceding event (row removed or reordered)")
-        canonical = _canonical(ev.ts, ev.actor_user_id, ev.actor_username, ev.action, ev.target_type, ev.target_id,
-                               ev.details)
+            return ChainReport(
+                False, n, ev.id, "prev_hash does not match the preceding event (row removed or reordered)"
+            )
+        canonical = _canonical(
+            ev.ts, ev.actor_user_id, ev.actor_username, ev.action, ev.target_type, ev.target_id, ev.details
+        )
         if _event_hash(prev, canonical) != ev.hash:
             return ChainReport(False, n, ev.id, "event content does not match its hash (row modified)")
         prev = ev.hash

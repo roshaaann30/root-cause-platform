@@ -15,8 +15,16 @@ import pandas as pd
 
 METRICS = ["err_rate", "lat_mean", "lat_p50", "lat_p95", "lat_p99", "req", "cpu", "mem"]
 # z-score floors (in each metric's transformed space) avoid division by ~0 dispersion
-_FLOORS = {"err_rate": 0.005, "lat_mean": 0.05, "lat_p50": 0.05, "lat_p95": 0.05, "lat_p99": 0.05,
-           "req": 0.05, "cpu": 2.0, "mem": 10.0}
+_FLOORS = {
+    "err_rate": 0.005,
+    "lat_mean": 0.05,
+    "lat_p50": 0.05,
+    "lat_p95": 0.05,
+    "lat_p99": 0.05,
+    "req": 0.05,
+    "cpu": 2.0,
+    "mem": 10.0,
+}
 
 FEATURE_NAMES = (
     [f"z_{m}" for m in METRICS]
@@ -47,8 +55,12 @@ class MetricCube:
 def build_cube(windows: pd.DataFrame, names: list[str]) -> MetricCube:
     w = windows.copy()
     w["err_rate"] = np.where(w["request_count"] > 0, w["error_count"] / w["request_count"].clip(lower=1), 0.0)
-    for col, m in [("latency_mean_ms", "lat_mean"), ("latency_p50_ms", "lat_p50"),
-                   ("latency_p95_ms", "lat_p95"), ("latency_p99_ms", "lat_p99")]:
+    for col, m in [
+        ("latency_mean_ms", "lat_mean"),
+        ("latency_p50_ms", "lat_p50"),
+        ("latency_p95_ms", "lat_p95"),
+        ("latency_p99_ms", "lat_p99"),
+    ]:
         w[m] = np.log1p(w[col].astype(float))
     w["req"] = np.log1p(w["request_count"].astype(float))
     w["cpu"] = w["cpu_percent"].astype(float)
@@ -90,8 +102,9 @@ def node_features(
         return _node_features(cube, kinds, edge_index, onset, post, guard)
 
 
-def _node_features(cube: MetricCube, kinds: list[str], edge_index: np.ndarray, onset: int, post: int,
-                   guard: int) -> np.ndarray:
+def _node_features(
+    cube: MetricCube, kinds: list[str], edge_index: np.ndarray, onset: int, post: int, guard: int
+) -> np.ndarray:
     n = len(cube.names)
     b_end = max(2, onset - guard)
     cur_sl = slice(onset, min(onset + post, len(cube.times)))
@@ -108,11 +121,17 @@ def _node_features(cube: MetricCube, kinds: list[str], edge_index: np.ndarray, o
         err_base = np.nanmean(v["err_rate"][:b_end], axis=0)
         err_cur = np.nanmean(v["err_rate"][cur_sl], axis=0)
         cols.append(np.nan_to_num(err_cur - err_base))
-        cols.append(np.nan_to_num(np.nanmean(v["lat_p95"][cur_sl], 0) - np.nanmedian(v["lat_p95"][:b_end], 0)))
-        cols.append(np.nan_to_num(np.nanmean(v["lat_p50"][cur_sl], 0) - np.nanmedian(v["lat_p50"][:b_end], 0)))
+        cols.append(
+            np.nan_to_num(np.nanmean(v["lat_p95"][cur_sl], 0) - np.nanmedian(v["lat_p95"][:b_end], 0))
+        )
+        cols.append(
+            np.nan_to_num(np.nanmean(v["lat_p50"][cur_sl], 0) - np.nanmedian(v["lat_p50"][:b_end], 0))
+        )
         cols.append(np.nan_to_num(np.nanmean(v["req"][cur_sl], 0) - np.nanmedian(v["req"][:b_end], 0)))
         mem_cur = v["mem"][cur_sl]
-        slope = (mem_cur[-1] - mem_cur[0]) / max(1, mem_cur.shape[0] - 1) if mem_cur.shape[0] > 1 else np.zeros(n)
+        slope = (
+            (mem_cur[-1] - mem_cur[0]) / max(1, mem_cur.shape[0] - 1) if mem_cur.shape[0] > 1 else np.zeros(n)
+        )
         cols.append(_slog(np.nan_to_num(slope / 10.0)))
         cols.append(np.nan_to_num(err_cur))
     dep_lo = max(0, onset - 2)

@@ -48,19 +48,27 @@ def _bounds(day: date) -> tuple[str, str]:
 
 
 def _lock(session: Session, table: str) -> None:
-    session.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": _LOCK_BASE + list(PARTITIONED).index(table)})
+    session.execute(
+        text("SELECT pg_advisory_xact_lock(:k)"), {"k": _LOCK_BASE + list(PARTITIONED).index(table)}
+    )
 
 
 def existing_partitions(session: Session, table: str) -> dict[str, str]:
     """{partition_name: bound expression} for the table's attached partitions."""
-    rows = session.execute(text(
-        "SELECT c.relname, pg_get_expr(c.relpartbound, c.oid) FROM pg_inherits i "
-        "JOIN pg_class c ON c.oid = i.inhrelid JOIN pg_class p ON p.oid = i.inhparent "
-        "WHERE p.relname = :t ORDER BY c.relname"), {"t": table}).all()
+    rows = session.execute(
+        text(
+            "SELECT c.relname, pg_get_expr(c.relpartbound, c.oid) FROM pg_inherits i "
+            "JOIN pg_class c ON c.oid = i.inhrelid JOIN pg_class p ON p.oid = i.inhparent "
+            "WHERE p.relname = :t ORDER BY c.relname"
+        ),
+        {"t": table},
+    ).all()
     return {str(n): str(b) for n, b in rows}
 
 
-def ensure_partitions(session: Session, start: date, end: date, tables: tuple[str, ...] | None = None) -> list[str]:
+def ensure_partitions(
+    session: Session, start: date, end: date, tables: tuple[str, ...] | None = None
+) -> list[str]:
     """Create daily partitions for every day in [start, end] (inclusive). Returns created names."""
     if not is_postgres(session):
         return []
@@ -74,21 +82,33 @@ def ensure_partitions(session: Session, start: date, end: date, tables: tuple[st
             name = partition_name(table, day)
             if name not in have:
                 lo, hi = _bounds(day)
-                stranded = session.scalar(text(
-                    f"SELECT count(*) FROM {table}_default WHERE {col} >= :lo AND {col} < :hi"),  # nosec B608 - fixed identifiers
-                    {"lo": lo, "hi": hi})
+                stranded = session.scalar(
+                    text(f"SELECT count(*) FROM {table}_default WHERE {col} >= :lo AND {col} < :hi"),  # nosec B608 - fixed identifiers
+                    {"lo": lo, "hi": hi},
+                )
                 if stranded:
                     # rows already landed in the default partition: move them into a new table, then
                     # attach it (attaching validates that the default no longer holds that range)
-                    session.execute(text(f"CREATE TABLE {name} (LIKE {table} INCLUDING DEFAULTS INCLUDING CONSTRAINTS)"))
-                    session.execute(text(
-                        f"WITH moved AS (DELETE FROM {table}_default WHERE {col} >= :lo AND {col} < :hi RETURNING *) "  # nosec B608
-                        f"INSERT INTO {name} SELECT * FROM moved"), {"lo": lo, "hi": hi})
-                    session.execute(text(f"ALTER TABLE {table} ATTACH PARTITION {name} "
-                                         f"FOR VALUES FROM ('{lo}') TO ('{hi}')"))
+                    session.execute(
+                        text(f"CREATE TABLE {name} (LIKE {table} INCLUDING DEFAULTS INCLUDING CONSTRAINTS)")
+                    )
+                    session.execute(
+                        text(
+                            f"WITH moved AS (DELETE FROM {table}_default WHERE {col} >= :lo AND {col} < :hi RETURNING *) "  # nosec B608
+                            f"INSERT INTO {name} SELECT * FROM moved"
+                        ),
+                        {"lo": lo, "hi": hi},
+                    )
+                    session.execute(
+                        text(
+                            f"ALTER TABLE {table} ATTACH PARTITION {name} "
+                            f"FOR VALUES FROM ('{lo}') TO ('{hi}')"
+                        )
+                    )
                 else:
-                    session.execute(text(f"CREATE TABLE {name} PARTITION OF {table} "
-                                         f"FOR VALUES FROM ('{lo}') TO ('{hi}')"))
+                    session.execute(
+                        text(f"CREATE TABLE {name} PARTITION OF {table} FOR VALUES FROM ('{lo}') TO ('{hi}')")
+                    )
                 created.append(name)
             day += timedelta(days=1)
     return created
@@ -109,8 +129,10 @@ def drop_expired(session: Session, retain_days: int, today: date | None = None) 
                 session.execute(text(f"ALTER TABLE {table} DETACH PARTITION {name}"))
                 session.execute(text(f"DROP TABLE {name}"))
                 dropped.append(name)
-        session.execute(text(f"DELETE FROM {table}_default WHERE {col} < :c"),  # nosec B608 - fixed identifiers
-                        {"c": datetime(cutoff.year, cutoff.month, cutoff.day, tzinfo=UTC)})
+        session.execute(
+            text(f"DELETE FROM {table}_default WHERE {col} < :c"),  # nosec B608 - fixed identifiers
+            {"c": datetime(cutoff.year, cutoff.month, cutoff.day, tzinfo=UTC)},
+        )
     return dropped
 
 
@@ -128,14 +150,20 @@ def stats(session: Session) -> list[PartitionStat]:
     out = []
     for table in PARTITIONED:
         for name in existing_partitions(session, table):
-            row = session.execute(text(
-                "SELECT greatest(c.reltuples, 0)::bigint, pg_total_relation_size(c.oid) FROM pg_class c "
-                "WHERE c.relname = :n"), {"n": name}).one()
+            row = session.execute(
+                text(
+                    "SELECT greatest(c.reltuples, 0)::bigint, pg_total_relation_size(c.oid) FROM pg_class c "
+                    "WHERE c.relname = :n"
+                ),
+                {"n": name},
+            ).one()
             out.append(PartitionStat(table, name, int(row[0]), int(row[1])))
     return out
 
 
-def maintain(session: Session, days_ahead: int, retain_days: int, today: date | None = None) -> dict[str, list[str]]:
+def maintain(
+    session: Session, days_ahead: int, retain_days: int, today: date | None = None
+) -> dict[str, list[str]]:
     today = today or datetime.now(UTC).date()
     created = ensure_partitions(session, today - timedelta(days=1), today + timedelta(days=days_ahead))
     dropped = drop_expired(session, retain_days, today)

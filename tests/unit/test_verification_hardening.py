@@ -9,8 +9,10 @@ from services.verification.sandbox import SandboxEnvironmentError, WeakSubproces
 from services.verification.static_checks import analyze
 from services.verification.verifier import UntrustedReportError, _parse_junit
 
-OK_XML = (b'<testsuites><testsuite><testcase classname="t" name="a"/>'
-          b'<testcase classname="t" name="b"><failure>x</failure></testcase></testsuite></testsuites>')
+OK_XML = (
+    b'<testsuites><testsuite><testcase classname="t" name="a"/>'
+    b'<testcase classname="t" name="b"><failure>x</failure></testcase></testsuite></testsuites>'
+)
 
 
 def test_junit_report_is_parsed(tmp_path):
@@ -20,10 +22,13 @@ def test_junit_report_is_parsed(tmp_path):
     assert (r.passed, r.failed, r.failing_tests) == (1, 1, ["t::b"])
 
 
-@pytest.mark.parametrize("payload", [
-    b'<?xml version="1.0"?><!DOCTYPE lolz [<!ENTITY lol "lol">]><testsuites/>',
-    b"<testsuites>" + b" " * (6 * 1024 * 1024) + b"</testsuites>",
-])
+@pytest.mark.parametrize(
+    "payload",
+    [
+        b'<?xml version="1.0"?><!DOCTYPE lolz [<!ENTITY lol "lol">]><testsuites/>',
+        b"<testsuites>" + b" " * (6 * 1024 * 1024) + b"</testsuites>",
+    ],
+)
 def test_hostile_junit_reports_are_rejected(tmp_path, payload):
     p = tmp_path / "r.xml"
     p.write_bytes(payload)
@@ -38,15 +43,19 @@ def test_symlinked_report_is_ignored(tmp_path):
     assert _parse_junit(tmp_path / "r.xml", "unit").total == 0
 
 
-@pytest.mark.parametrize("snippet,rule", [
-    ("import atexit\natexit.register(lambda: None)\n", "result-tampering"),
-    ("import os\nos._exit(0)\n", "result-tampering"),
-    ("open('.reports/unit.xml', 'w')\n", "test-runner-detection"),
-])
+@pytest.mark.parametrize(
+    "snippet,rule",
+    [
+        ("import atexit\natexit.register(lambda: None)\n", "result-tampering"),
+        ("import os\nos._exit(0)\n", "result-tampering"),
+        ("open('.reports/unit.xml', 'w')\n", "test-runner-detection"),
+    ],
+)
 def test_report_tampering_is_blocked(tmp_path, snippet, rule):
     (tmp_path / "app.py").write_text(snippet)
     diff = f"--- a/app.py\n+++ b/app.py\n@@ -0,0 +1,{snippet.count(chr(10))} @@\n" + "".join(
-        "+" + ln + "\n" for ln in snippet.splitlines())
+        "+" + ln + "\n" for ln in snippet.splitlines()
+    )
     assert rule in {f.rule for f in analyze(tmp_path, diff) if f.severity == "block"}
 
 

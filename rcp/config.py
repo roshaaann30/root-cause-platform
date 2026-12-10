@@ -58,8 +58,15 @@ class Settings(BaseSettings):
     # Interpreter used to run the target repository's tests. Default: the platform's own interpreter.
     # It is invoked by absolute path (never resolved through PATH) and validated before every run.
     sandbox_python: Path | None = None
-    sandbox_required_modules: list[str] = ["pytest", "fastapi", "httpx", "anyio", "psutil", "prometheus_client",
-                                           "opentelemetry.sdk"]
+    sandbox_required_modules: list[str] = [
+        "pytest",
+        "fastapi",
+        "httpx",
+        "anyio",
+        "psutil",
+        "prometheus_client",
+        "opentelemetry.sdk",
+    ]
 
     # --- job queue / workers --------------------------------------------------------------------
     worker_lease_seconds: float = 120.0  # heartbeats every lease/3; an expired lease means the worker died

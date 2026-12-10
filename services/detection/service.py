@@ -26,20 +26,34 @@ from rcp.models import (
 from services.detection.models import load_detectors, load_ranker, primary_detector_name
 
 log = get_logger(__name__)
-_METRIC_FOR_DETECTOR = {"zscore": "err_rate|lat_p95", "latency": "lat_p95", "error_rate": "err_rate",
-                        "isolation_forest": "multivariate"}
+_METRIC_FOR_DETECTOR = {
+    "zscore": "err_rate|lat_p95",
+    "latency": "lat_p95",
+    "error_rate": "err_rate",
+    "isolation_forest": "multivariate",
+}
 
 
 def load_windows(session: Session) -> pd.DataFrame:
     rows = session.execute(select(ServiceWindow)).scalars().all()
-    return pd.DataFrame([
-        {"service": r.service, "window_start": pd.Timestamp(r.window_start), "request_count": r.request_count,
-         "error_count": r.error_count, "latency_mean_ms": r.latency_mean_ms, "latency_p50_ms": r.latency_p50_ms,
-         "latency_p95_ms": r.latency_p95_ms, "latency_p99_ms": r.latency_p99_ms,
-         "cpu_percent": r.cpu_percent if r.cpu_percent is not None else np.nan,
-         "memory_mb": r.memory_mb if r.memory_mb is not None else np.nan, "deploy_event": r.deploy_event}
-        for r in rows
-    ])
+    return pd.DataFrame(
+        [
+            {
+                "service": r.service,
+                "window_start": pd.Timestamp(r.window_start),
+                "request_count": r.request_count,
+                "error_count": r.error_count,
+                "latency_mean_ms": r.latency_mean_ms,
+                "latency_p50_ms": r.latency_p50_ms,
+                "latency_p95_ms": r.latency_p95_ms,
+                "latency_p99_ms": r.latency_p99_ms,
+                "cpu_percent": r.cpu_percent if r.cpu_percent is not None else np.nan,
+                "memory_mb": r.memory_mb if r.memory_mb is not None else np.nan,
+                "deploy_event": r.deploy_event,
+            }
+            for r in rows
+        ]
+    )
 
 
 def graph(session: Session) -> tuple[list[str], list[str], np.ndarray]:
@@ -55,8 +69,10 @@ def graph(session: Session) -> tuple[list[str], list[str], np.ndarray]:
 
 def _severity(cube: MetricCube, t0: int, t1: int) -> str:
     err = np.nanmax(cube.values["err_rate"][t0 : t1 + 1])
-    base_p95 = np.nanmedian(cube.values["lat_p95"][:max(2, t0)], axis=0)
-    p95_ratio = float(np.nanmax(np.expm1(cube.values["lat_p95"][t0 : t1 + 1]) / np.maximum(np.expm1(base_p95), 1)))
+    base_p95 = np.nanmedian(cube.values["lat_p95"][: max(2, t0)], axis=0)
+    p95_ratio = float(
+        np.nanmax(np.expm1(cube.values["lat_p95"][t0 : t1 + 1]) / np.maximum(np.expm1(base_p95), 1))
+    )
     if err > 0.2 or p95_ratio > 10:
         return "critical"
     if err > 0.05 or p95_ratio > 3:
@@ -85,11 +101,17 @@ def detect(session: Session) -> list[Incident]:
             metric = _METRIC_FOR_DETECTOR.get(name, "")
             base_m = "err_rate" if metric.startswith("err") else "lat_p95"
             hist = cube.values[base_m][max(0, t - 12) : t, v]
-            session.add(Anomaly(
-                service=names[v], window_start=cube.times[t].to_pydatetime(), detector=name, metric=metric,
-                score=float(scores[t, v]), observed=_human(base_m, cube.values[base_m][t, v]),
-                baseline=_human(base_m, float(np.nanmedian(hist))) if hist.size else None,
-            ))
+            session.add(
+                Anomaly(
+                    service=names[v],
+                    window_start=cube.times[t].to_pydatetime(),
+                    detector=name,
+                    metric=metric,
+                    score=float(scores[t, v]),
+                    observed=_human(base_m, cube.values[base_m][t, v]),
+                    baseline=_human(base_m, float(np.nanmedian(hist))) if hist.size else None,
+                )
+            )
     session.flush()
 
     system = alarms_by_det.get(primary, next(iter(alarms_by_det.values()))).any(axis=1)
@@ -133,20 +155,29 @@ def _open_incident(session, cube, start, end, alarms_by_det, names, win_s) -> In
         started_at=started,
         detected_at=datetime.now(UTC),
         affected_services=affected,
-        summary={"window_range": [cube.times[start].isoformat(), cube.times[end].isoformat()],
-                 "onset_index": int(start), "detectors": sorted(k for k, a in alarms_by_det.items()
-                                                               if a[start : end + 1].any())},
+        summary={
+            "window_range": [cube.times[start].isoformat(), cube.times[end].isoformat()],
+            "onset_index": int(start),
+            "detectors": sorted(k for k, a in alarms_by_det.items() if a[start : end + 1].any()),
+        },
     )
     session.add(inc)
     session.flush()
     # link anomalies inside the incident window
-    for a in session.scalars(select(Anomaly).where(Anomaly.incident_id.is_(None),
-                                                   Anomaly.window_start >= started, Anomaly.window_start < ended)):
+    for a in session.scalars(
+        select(Anomaly).where(
+            Anomaly.incident_id.is_(None), Anomaly.window_start >= started, Anomaly.window_start < ended
+        )
+    ):
         a.incident_id = inc.id
     # ground-truth link (evaluation only; never read by the agent)
-    label = session.scalars(select(FaultInjection).where(
-        FaultInjection.started_at <= ended, FaultInjection.started_at >= started - timedelta(seconds=60)
-    ).order_by(FaultInjection.started_at.desc())).first()
+    label = session.scalars(
+        select(FaultInjection)
+        .where(
+            FaultInjection.started_at <= ended, FaultInjection.started_at >= started - timedelta(seconds=60)
+        )
+        .order_by(FaultInjection.started_at.desc())
+    ).first()
     if label:
         inc.injection_id = label.id
     log.info("incident opened", extra={"incident_id": inc.id, "affected": affected[:5]})
@@ -174,8 +205,12 @@ def localize(session: Session, incident: Incident) -> dict[str, list[dict]]:
         ranking = [{"service": names[i], "score": float(scores[i])} for i in order]
         session.add(LocalizationResult(incident_id=incident.id, method=method, ranking=ranking))
         out[method] = ranking
-    incident.summary = {**incident.summary, "features": {
-        names[i]: {k: round(float(x[i, j]), 3) for j, k in enumerate(["z_" + m for m in METRICS])}
-        for i in range(len(names))}}
+    incident.summary = {
+        **incident.summary,
+        "features": {
+            names[i]: {k: round(float(x[i, j]), 3) for j, k in enumerate(["z_" + m for m in METRICS])}
+            for i in range(len(names))
+        },
+    }
     session.flush()
     return out

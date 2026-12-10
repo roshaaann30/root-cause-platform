@@ -133,7 +133,9 @@ def _process_sampler(service: str, path: Path, interval: float = 1.0) -> None:
         rss = proc.memory_info().rss / (1024 * 1024)
         CPU.labels(service).set(cpu)
         RSS.labels(service).set(rss)
-        writer.write({"ts": datetime.now(UTC).isoformat(), "service": service, "cpu_percent": cpu, "rss_mb": rss})
+        writer.write(
+            {"ts": datetime.now(UTC).isoformat(), "service": service, "cpu_percent": cpu, "rss_mb": rss}
+        )
 
 
 def setup_telemetry(service: str, *, sample_process: bool = True) -> trace.Tracer:

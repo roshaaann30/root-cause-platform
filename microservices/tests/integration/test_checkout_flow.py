@@ -23,7 +23,11 @@ def gateway(tmp_path):
     catalog = catalog_app(telemetry=False, transports={"inventory": t(inventory)})
     orders = orders_app(
         telemetry=False,
-        transports={"catalog": t(catalog), "inventory": t(inventory), "payments": t(payments_app(telemetry=False))},
+        transports={
+            "catalog": t(catalog),
+            "inventory": t(inventory),
+            "payments": t(payments_app(telemetry=False)),
+        },
     )
     gw = gateway_app(telemetry=False, transports={"catalog": t(catalog), "orders": t(orders)})
     return httpx.AsyncClient(transport=t(gw), base_url="http://gateway")

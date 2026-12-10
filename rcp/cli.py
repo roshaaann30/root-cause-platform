@@ -31,7 +31,9 @@ def main(argv: list[str] | None = None) -> None:
     mv.add_argument("--dir", type=Path, default=None)
     wk = sub.add_parser("worker", help="run a background worker (durable job queue)")
     wk.add_argument("--kinds", nargs="*", default=None, help="only these job kinds")
-    wk.add_argument("--lease", type=float, default=None, help="lease seconds (default RCP_WORKER_LEASE_SECONDS)")
+    wk.add_argument(
+        "--lease", type=float, default=None, help="lease seconds (default RCP_WORKER_LEASE_SECONDS)"
+    )
     wk.add_argument("--max-jobs", type=int, default=None, help="exit after N jobs (tests / batch)")
     wk.add_argument("--poll", type=float, default=1.0)
     parts = sub.add_parser("partitions", help="daily partitions of logs/spans (PostgreSQL)")
@@ -94,8 +96,11 @@ def main(argv: list[str] | None = None) -> None:
         cfg = get_settings()
         with session_scope() as session:
             if args.partitions_cmd == "maintain":
-                out = maintain(session, args.days_ahead if args.days_ahead is not None else cfg.partition_days_ahead,
-                               args.retain_days if args.retain_days is not None else cfg.telemetry_retention_days)
+                out = maintain(
+                    session,
+                    args.days_ahead if args.days_ahead is not None else cfg.partition_days_ahead,
+                    args.retain_days if args.retain_days is not None else cfg.telemetry_retention_days,
+                )
                 print(json.dumps(out, indent=2))
             else:
                 for st in stats(session):
@@ -115,8 +120,11 @@ def main(argv: list[str] | None = None) -> None:
 
         directory = args.dir or artifact_dir()
         status = verify_directory(directory) if directory.exists() else {}
-        print(json.dumps({"directory": str(directory), "installed": library_versions(), "artifacts": status},
-                         indent=2))
+        print(
+            json.dumps(
+                {"directory": str(directory), "installed": library_versions(), "artifacts": status}, indent=2
+            )
+        )
         if not status or any(v != "ok" for v in status.values()):
             raise SystemExit(1)
 

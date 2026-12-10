@@ -19,16 +19,27 @@ from tests.helpers import USING_POSTGRES, bearer
 def verified_patch(db, tmp_repo, monkeypatch):
     repo, bad = tmp_repo
     monkeypatch.setattr(get_settings(), "target_repo", repo)
-    revert = subprocess.run(["git", "-C", str(repo), "diff", bad, f"{bad}^", "--", "shopapp/payments/pricing.py"],
-                            capture_output=True, text=True, check=True).stdout
+    revert = subprocess.run(
+        ["git", "-C", str(repo), "diff", bad, f"{bad}^", "--", "shopapp/payments/pricing.py"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
     inc = Incident(title="payments errors", started_at=datetime.now(UTC))
     db.add(inc)
     db.flush()
     inv = Investigation(incident_id=inc.id, provider="offline-heuristic", status="completed")
     db.add(inv)
     db.flush()
-    p = Patch(investigation_id=inv.id, incident_id=inc.id, files=["shopapp/payments/pricing.py"], diff=revert,
-              rationale="revert", base_commit=bad, status="verified")
+    p = Patch(
+        investigation_id=inv.id,
+        incident_id=inc.id,
+        files=["shopapp/payments/pricing.py"],
+        diff=revert,
+        rationale="revert",
+        base_commit=bad,
+        status="verified",
+    )
     db.add(p)
     db.commit()
     return p.id
@@ -37,8 +48,16 @@ def verified_patch(db, tmp_repo, monkeypatch):
 # ------------------------------------------------------------------- authentication --
 def test_health_is_public_everything_else_requires_auth(client):
     assert client.get("/api/health").status_code == 200
-    for path in ("/api/incidents", "/api/overview", "/api/patches", "/api/investigations", "/api/graph",
-                 "/api/auth/me", "/api/users", "/api/audit"):
+    for path in (
+        "/api/incidents",
+        "/api/overview",
+        "/api/patches",
+        "/api/investigations",
+        "/api/graph",
+        "/api/auth/me",
+        "/api/users",
+        "/api/audit",
+    ):
         assert client.get(path).status_code == 401, path
     assert client.post("/api/patches/1/approve", json={}).status_code == 401
     assert client.post("/api/incidents/1/investigate").status_code == 401
@@ -46,8 +65,14 @@ def test_health_is_public_everything_else_requires_auth(client):
 
 def test_bad_credentials_and_bad_tokens_are_rejected(client, users):
     name, _ = users["reviewer"]
-    assert client.post("/api/auth/login", json={"username": name, "password": "wrong-password!"}).status_code == 401
-    assert client.post("/api/auth/login", json={"username": "nobody-here", "password": "x" * 12}).status_code == 401
+    assert (
+        client.post("/api/auth/login", json={"username": name, "password": "wrong-password!"}).status_code
+        == 401
+    )
+    assert (
+        client.post("/api/auth/login", json={"username": "nobody-here", "password": "x" * 12}).status_code
+        == 401
+    )
     for header in ("Bearer rcp_forged", "Bearer ", "Basic abc", "Bearer " + "rcp_" + "a" * 43):
         assert client.get("/api/incidents", headers={"Authorization": header}).status_code == 401
 
@@ -114,23 +139,34 @@ def test_only_admins_manage_users(client, auth):
 
 # ---------------------------------------------------------------- reviewer identity --
 def test_reviewer_name_in_body_is_rejected_not_trusted(client, auth, verified_patch):
-    r = client.post(f"/api/patches/{verified_patch}/approve", json={"reviewer": "ceo", "comment": "lgtm"},
-                    headers=auth["reviewer"])
+    r = client.post(
+        f"/api/patches/{verified_patch}/approve",
+        json={"reviewer": "ceo", "comment": "lgtm"},
+        headers=auth["reviewer"],
+    )
     assert r.status_code == 422
 
 
 def test_approval_records_authenticated_identity_and_audit_event(client, auth, users, verified_patch, db):
-    r = client.post(f"/api/patches/{verified_patch}/approve", json={"comment": "lgtm"}, headers=auth["reviewer"])
+    r = client.post(
+        f"/api/patches/{verified_patch}/approve", json={"comment": "lgtm"}, headers=auth["reviewer"]
+    )
     assert r.status_code == 200, r.text
     assert r.json()["status"] == "approved" and r.json()["staging_branch"].startswith("staging/")
     db.expire_all()
     a = db.scalar(select(Approval).where(Approval.patch_id == verified_patch))
     reviewer = db.scalar(select(User).where(User.username == users["reviewer"][0]))
     assert a.reviewer == reviewer.username and a.reviewer_user_id == reviewer.id
-    ev = db.scalar(select(AuditEvent).where(AuditEvent.action == "patch.approved",
-                                            AuditEvent.target_id == str(verified_patch)))
+    ev = db.scalar(
+        select(AuditEvent).where(
+            AuditEvent.action == "patch.approved", AuditEvent.target_id == str(verified_patch)
+        )
+    )
     assert ev is not None and ev.actor_user_id == reviewer.id and len(ev.details["diff_sha256"]) == 64
-    assert client.post(f"/api/patches/{verified_patch}/approve", json={}, headers=auth["admin"]).status_code == 409
+    assert (
+        client.post(f"/api/patches/{verified_patch}/approve", json={}, headers=auth["admin"]).status_code
+        == 409
+    )
     assert verify_audit_chain(db).ok
 
 
@@ -141,7 +177,9 @@ def test_audit_chain_detects_modification_and_deletion(client, auth, db):
     if USING_POSTGRES:
         # the database itself refuses: tampering requires dropping the trigger first
         with pytest.raises(Exception, match="append-only"):
-            db.execute(text("UPDATE audit_events SET action = 'x' WHERE id = (SELECT min(id) FROM audit_events)"))
+            db.execute(
+                text("UPDATE audit_events SET action = 'x' WHERE id = (SELECT min(id) FROM audit_events)")
+            )
         db.rollback()
         with pytest.raises(Exception, match="append-only"):
             db.execute(text("DELETE FROM audit_events"))
@@ -162,8 +200,14 @@ def test_audit_chain_detects_modification_and_deletion(client, auth, db):
 @pytest.mark.postgres
 def test_approvals_are_append_only_in_postgres(db, verified_patch, users):
     reviewer = db.scalar(select(User).where(User.username == users["reviewer"][0]))
-    db.add(Approval(patch_id=verified_patch, decision="declined", reviewer=reviewer.username,
-                    reviewer_user_id=reviewer.id))
+    db.add(
+        Approval(
+            patch_id=verified_patch,
+            decision="declined",
+            reviewer=reviewer.username,
+            reviewer_user_id=reviewer.id,
+        )
+    )
     db.commit()
     with pytest.raises(Exception, match="append-only"):
         db.execute(text("UPDATE approvals SET reviewer = 'someone-else'"))

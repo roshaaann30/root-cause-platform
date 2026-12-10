@@ -18,7 +18,9 @@ class DirectionalSAGELayer(nn.Module):
         super().__init__()
         self.directions = directions
         self.self_lin = nn.Linear(dim, dim)
-        self.convs = nn.ModuleDict({d: SAGEConv(dim, dim, aggr=["mean", "max"], root_weight=False) for d in directions})
+        self.convs = nn.ModuleDict(
+            {d: SAGEConv(dim, dim, aggr=["mean", "max"], root_weight=False) for d in directions}
+        )
 
     def forward(self, x: torch.Tensor, edge_index: torch.Tensor) -> torch.Tensor:
         h = self.self_lin(x)
@@ -52,8 +54,14 @@ class _Backbone(nn.Module):
 
 
 class GraphSAGERanker(_Backbone):
-    def __init__(self, in_dim: int, hidden: int = 64, layers: int = 3, dropout: float = 0.1,
-                 directions: tuple[str, ...] = ("from_callers", "from_callees")) -> None:
+    def __init__(
+        self,
+        in_dim: int,
+        hidden: int = 64,
+        layers: int = 3,
+        dropout: float = 0.1,
+        directions: tuple[str, ...] = ("from_callers", "from_callees"),
+    ) -> None:
         super().__init__(in_dim, hidden, layers, dropout)
         self.convs = nn.ModuleList([DirectionalSAGELayer(hidden, directions) for _ in range(layers)])
 
@@ -62,11 +70,17 @@ class GraphSAGERanker(_Backbone):
 
 
 class GATRanker(_Backbone):
-    def __init__(self, in_dim: int, hidden: int = 64, layers: int = 3, dropout: float = 0.1, heads: int = 4) -> None:
+    def __init__(
+        self, in_dim: int, hidden: int = 64, layers: int = 3, dropout: float = 0.1, heads: int = 4
+    ) -> None:
         super().__init__(in_dim, hidden, layers, dropout)
         self.convs = nn.ModuleList(
-            [GATv2Conv(hidden, hidden // heads, heads=heads, edge_dim=2, add_self_loops=True, fill_value="mean")
-             for _ in range(layers)]
+            [
+                GATv2Conv(
+                    hidden, hidden // heads, heads=heads, edge_dim=2, add_self_loops=True, fill_value="mean"
+                )
+                for _ in range(layers)
+            ]
         )
 
     def layer(self, i, x, edge_index):

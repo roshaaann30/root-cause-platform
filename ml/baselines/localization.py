@@ -20,7 +20,13 @@ Scorer = Callable[[np.ndarray, np.ndarray, list[str], np.random.Generator], np.n
 def anomaly_strength(X: np.ndarray) -> np.ndarray:
     """Per-node anomaly in [0, 1) from the strongest positive symptom (signed-log z space)."""
     sym = np.stack(
-        [X[:, F["z_err_rate"]], X[:, F["z_lat_p95"]], X[:, F["z_lat_p99"]], X[:, F["z_cpu"]], X[:, F["z_mem"]]],
+        [
+            X[:, F["z_err_rate"]],
+            X[:, F["z_lat_p95"]],
+            X[:, F["z_lat_p99"]],
+            X[:, F["z_cpu"]],
+            X[:, F["z_mem"]],
+        ],
         axis=1,
     )
     s = np.clip(sym, 0, None).max(axis=1)  # slog(z); 1.4 ~ z=3

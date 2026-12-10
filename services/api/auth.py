@@ -45,8 +45,9 @@ def current_principal(request: Request, db: Session = Depends(get_db)) -> Princi
     token, via_cookie = _extract(request)
     user = resolve_token(db, token) if token else None
     if user is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "authentication required",
-                            headers={"WWW-Authenticate": "Bearer"})
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED, "authentication required", headers={"WWW-Authenticate": "Bearer"}
+        )
     if via_cookie and request.method not in SAFE_METHODS and request.headers.get(CSRF_HEADER) != "1":
         raise HTTPException(status.HTTP_403_FORBIDDEN, "missing CSRF header")
     assert token is not None
@@ -64,8 +65,14 @@ def require_role(minimum: str) -> Callable[..., User]:
     def dep(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)) -> User:
         if not has_role(user, minimum):
             if request.method not in SAFE_METHODS:  # record denied attempts at state-changing actions
-                audit(db, user, "authz.denied", "endpoint", request.url.path[:64],
-                      {"method": request.method, "required_role": minimum, "role": user.role})
+                audit(
+                    db,
+                    user,
+                    "authz.denied",
+                    "endpoint",
+                    request.url.path[:64],
+                    {"method": request.method, "required_role": minimum, "role": user.role},
+                )
                 db.commit()
             raise HTTPException(status.HTTP_403_FORBIDDEN, f"requires role '{minimum}' or higher")
         return user

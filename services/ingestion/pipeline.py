@@ -66,7 +66,9 @@ def _insert_ignore(session: Session, model: type, rows: list[dict[str, Any]], ke
         session.execute(stmt)
 
 
-def _ensure_partitions_for(session: Session, stamps: list[datetime], tables: tuple[str, ...] = ("spans",)) -> None:
+def _ensure_partitions_for(
+    session: Session, stamps: list[datetime], tables: tuple[str, ...] = ("spans",)
+) -> None:
     """Create the daily partitions this batch needs before inserting (no-op on SQLite)."""
     from datetime import UTC
 
@@ -169,11 +171,20 @@ def ingest_run(session: Session, telemetry_dir: Path, repo: Path, window_seconds
         now = datetime.now(UTC)
         for rec in dependencies_from_spans(span_df).to_dict("records"):
             dep = session.scalar(
-                select(Dependency).where(Dependency.source == rec["source"], Dependency.target == rec["target"])
+                select(Dependency).where(
+                    Dependency.source == rec["source"], Dependency.target == rec["target"]
+                )
             )
             if dep is None:
-                session.add(Dependency(source=rec["source"], target=rec["target"],
-                                       call_count=int(rec["call_count"]), first_seen=now, last_seen=now))
+                session.add(
+                    Dependency(
+                        source=rec["source"],
+                        target=rec["target"],
+                        call_count=int(rec["call_count"]),
+                        first_seen=now,
+                        last_seen=now,
+                    )
+                )
             else:
                 dep.call_count += int(rec["call_count"])
                 dep.last_seen = now

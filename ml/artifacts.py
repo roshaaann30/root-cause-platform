@@ -31,8 +31,9 @@ from pathlib import Path
 from typing import Any
 
 FORMAT_VERSION = 1
-RETRAIN_HINT = ("retrain with `make models` (full) or `make models-quick`, "
-                "see docs/DEPLOYMENT.md#model-artifacts")
+RETRAIN_HINT = (
+    "retrain with `make models` (full) or `make models-quick`, see docs/DEPLOYMENT.md#model-artifacts"
+)
 TRACKED_LIBRARIES = ("numpy", "scikit-learn", "torch", "torch-geometric")
 
 
@@ -68,8 +69,13 @@ def library_versions() -> dict[str, str]:
 
 def _git_commit() -> str | None:
     try:
-        r = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, timeout=5,
-                           cwd=Path(__file__).resolve().parent)
+        r = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            cwd=Path(__file__).resolve().parent,
+        )
         return r.stdout.strip() or None
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -100,8 +106,9 @@ def read_metadata(path: Path) -> dict[str, Any]:
     except (OSError, json.JSONDecodeError) as exc:
         raise ModelIntegrityError(f"{path.name}: unreadable metadata: {exc}") from exc
     if meta.get("format") != FORMAT_VERSION:
-        raise ModelCompatibilityError(f"{path.name}: metadata format {meta.get('format')} != {FORMAT_VERSION}; "
-                                      f"{RETRAIN_HINT}")
+        raise ModelCompatibilityError(
+            f"{path.name}: metadata format {meta.get('format')} != {FORMAT_VERSION}; {RETRAIN_HINT}"
+        )
     return meta
 
 
@@ -122,8 +129,10 @@ def check_compatibility(meta: dict[str, Any], current: dict[str, str] | None = N
     if kind == "sklearn-pickle":
         want, have = trained.get("scikit-learn"), current.get("scikit-learn")
         if want is None or have is None or _major_minor(want) != _major_minor(have):
-            problems.append(f"scikit-learn {want} (trained) vs {have} (installed): pickles are only "
-                            f"compatible within the same minor version")
+            problems.append(
+                f"scikit-learn {want} (trained) vs {have} (installed): pickles are only "
+                f"compatible within the same minor version"
+            )
     if kind == "torch-state":
         want, have = trained.get("torch"), current.get("torch")
         if want is None or have is None or _major_minor(want)[:1] != _major_minor(have)[:1]:
@@ -138,8 +147,10 @@ def verify_artifact(path: Path, *, feature_names: list[str] | None = None) -> di
     meta = read_metadata(path)
     actual = sha256_file(path)
     if actual != meta.get("sha256"):
-        raise ModelIntegrityError(f"{path.name}: sha256 {actual[:12]} does not match metadata "
-                                  f"{str(meta.get('sha256'))[:12]} (file modified or replaced)")
+        raise ModelIntegrityError(
+            f"{path.name}: sha256 {actual[:12]} does not match metadata "
+            f"{str(meta.get('sha256'))[:12]} (file modified or replaced)"
+        )
     problems = check_compatibility(meta)
     if feature_names is not None and meta.get("feature_names") not in (None, feature_names):
         problems.append("feature schema changed since this model was trained")
@@ -153,7 +164,9 @@ def write_manifest(directory: Path) -> Path:
     entries = {}
     for mp in sorted(directory.glob("*.meta.json")):
         meta = json.loads(mp.read_text())
-        entries[meta["file"]] = {k: meta.get(k) for k in ("kind", "sha256", "created_at", "git_commit", "libraries")}
+        entries[meta["file"]] = {
+            k: meta.get(k) for k in ("kind", "sha256", "created_at", "git_commit", "libraries")
+        }
     out = directory / "MANIFEST.json"
     out.write_text(json.dumps({"format": FORMAT_VERSION, "artifacts": entries}, indent=2))
     return out

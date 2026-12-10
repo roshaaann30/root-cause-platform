@@ -59,9 +59,34 @@ class Topology:
 
 
 _SERVICE_WORDS = [
-    "auth", "cart", "checkout", "search", "recommend", "pricing", "shipping", "billing", "profile",
-    "review", "media", "notify", "ledger", "quote", "promo", "geo", "fraud", "session", "catalog",
-    "orders", "payments", "inventory", "tax", "wishlist", "loyalty", "audit", "export", "report",
+    "auth",
+    "cart",
+    "checkout",
+    "search",
+    "recommend",
+    "pricing",
+    "shipping",
+    "billing",
+    "profile",
+    "review",
+    "media",
+    "notify",
+    "ledger",
+    "quote",
+    "promo",
+    "geo",
+    "fraud",
+    "session",
+    "catalog",
+    "orders",
+    "payments",
+    "inventory",
+    "tax",
+    "wishlist",
+    "loyalty",
+    "audit",
+    "export",
+    "report",
 ]
 _DB_WORDS = ["postgres", "redis", "mongo", "kafka", "elastic", "mysql", "cassandra", "memcache"]
 

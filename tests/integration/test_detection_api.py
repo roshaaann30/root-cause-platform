@@ -36,6 +36,7 @@ def test_detect_opens_incident_and_localizes(db, episode):
     db.commit()
     assert incidents, "fault should open an incident"
     from rcp.models import LocalizationResult
+
     ranks = {r.method: [x["service"] for x in r.ranking] for r in db.query(LocalizationResult)}
     assert "graph_deepest_anomalous" in ranks
     assert episode.root_name in ranks["graph_deepest_anomalous"][:3]

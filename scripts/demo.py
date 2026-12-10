@@ -52,7 +52,9 @@ def main() -> int:
     stage(5, f"Anomaly detection opened {len(res.incidents)} incident(s)")
     inc_id = primary_incident(res.incidents)
     if inc_id is None:
-        print("     No incident detected - nothing to investigate. (This is a real outcome; try a stronger fault.)")
+        print(
+            "     No incident detected - nothing to investigate. (This is a real outcome; try a stronger fault.)"
+        )
         return 1
     with session_scope() as db:
         inc = db.get(Incident, inc_id)
@@ -70,22 +72,31 @@ def main() -> int:
         if inv.status != "completed":
             print(f"     investigation {inv.status}: {inv.error}")
             return 1
-        print(f"     suspect: {r['suspected_service']}  category: {r['fault_category']}  "
-              f"confidence: {r['confidence']} ({r['confidence_label']})  tool calls: {inv.tool_calls}")
+        print(
+            f"     suspect: {r['suspected_service']}  category: {r['fault_category']}  "
+            f"confidence: {r['confidence']} ({r['confidence_label']})  tool calls: {inv.tool_calls}"
+        )
         print(f"     {r['summary']}")
         stage(8, "Evidence chain (every reference was returned by a tool and validated against the database)")
         for e in r["evidence_chain"]:
             print(f"     - {e['ref'][:70]:70s} {e['observation']}")
-        patches = db.scalars(select(Patch).where(Patch.investigation_id == inv_id).order_by(Patch.iteration)).all()
+        patches = db.scalars(
+            select(Patch).where(Patch.investigation_id == inv_id).order_by(Patch.iteration)
+        ).all()
         stage(9, f"Candidate patches: {len(patches)}")
         for p in patches:
             print(f"     patch {p.id} (candidate {p.iteration}) {p.files}: {p.status}")
             for v in p.verifications:
-                stage(10, f"Sandbox ({v.sandbox}): patch applied to an isolated copy; [11] unit + integration tests run before and after")
+                stage(
+                    10,
+                    f"Sandbox ({v.sandbox}): patch applied to an isolated copy; [11] unit + integration tests run before and after",
+                )
                 for suite in v.patched:
                     b, a = v.baseline.get(suite, {}), v.patched[suite]
-                    print(f"     {suite:12s} deployed code: {b.get('passed')} passed / {b.get('failed')} failed"
-                          f"  ->  with patch: {a['passed']} passed / {a['failed']} failed")
+                    print(
+                        f"     {suite:12s} deployed code: {b.get('passed')} passed / {b.get('failed')} failed"
+                        f"  ->  with patch: {a['passed']} passed / {a['failed']} failed"
+                    )
                 stage(12, f"Verdict: {v.status.upper()} - {v.verdict_reason}")
         if not patches:
             print("     No code-level fix indicated for this failure type; see recommended next step:")
@@ -94,8 +105,10 @@ def main() -> int:
         if verified:
             print("\n     Verified diff:\n" + "\n".join("       " + ln for ln in verified.diff.splitlines()))
         ok = r["suspected_service"] == gt.root_cause
-        print(f"\nGround truth (evaluation only): {gt.root_cause} / {gt.fault_type}.  "
-              f"Agent was {'CORRECT' if ok else 'WRONG'}.  Total {time.time() - t0:.0f}s.")
+        print(
+            f"\nGround truth (evaluation only): {gt.root_cause} / {gt.fault_type}.  "
+            f"Agent was {'CORRECT' if ok else 'WRONG'}.  Total {time.time() - t0:.0f}s."
+        )
 
     if args.serve:
         stage(13, "Dashboard: http://localhost:8000  (Ctrl-C to stop)")
@@ -103,7 +116,9 @@ def main() -> int:
 
         uvicorn.run("services.api.main:app", host="0.0.0.0", port=8000)
     else:
-        print("\n[13] Run `make serve` and open http://localhost:8000 to review the investigation and approve the fix.")
+        print(
+            "\n[13] Run `make serve` and open http://localhost:8000 to review the investigation and approve the fix."
+        )
     return 0
 
 

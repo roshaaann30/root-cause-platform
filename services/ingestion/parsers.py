@@ -53,8 +53,11 @@ def parse_span(raw: dict[str, Any]) -> dict[str, Any] | None:
     events = raw.get("events") or []
     exc = next((e for e in events if e.get("name") == "exception"), None)
     if exc:
-        attrs = {**attrs, "exception.type": exc["attributes"].get("exception.type"),
-                 "exception.message": exc["attributes"].get("exception.message")}
+        attrs = {
+            **attrs,
+            "exception.type": exc["attributes"].get("exception.type"),
+            "exception.message": exc["attributes"].get("exception.message"),
+        }
     return {
         "span_id": raw["span_id"],
         "trace_id": raw["trace_id"],

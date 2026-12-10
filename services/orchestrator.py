@@ -29,9 +29,17 @@ class PipelineResult:
 
 def simulate(scenario: str, baseline_s: float, fault_s: float, rps: float, seed: int = 7):
     s = get_settings()
-    return run_scenario(scenario, target_repo=s.target_repo, telemetry_root=s.telemetry_dir,
-                        fault_config=s.fault_config_path, labels_path=s.data_dir / "labels" / "injections.jsonl",
-                        baseline_s=baseline_s, fault_s=fault_s, rps=rps, seed=seed)
+    return run_scenario(
+        scenario,
+        target_repo=s.target_repo,
+        telemetry_root=s.telemetry_dir,
+        fault_config=s.fault_config_path,
+        labels_path=s.data_dir / "labels" / "injections.jsonl",
+        baseline_s=baseline_s,
+        fault_s=fault_s,
+        rps=rps,
+        seed=seed,
+    )
 
 
 def ingest_and_detect(telemetry_dir: Path, *, fresh: bool = True) -> PipelineResult:
@@ -64,4 +72,6 @@ def primary_incident(incident_ids: list[int]) -> int | None:
         if not incs:
             return None
         # chosen without looking at ground truth: most severe, then widest blast radius, then earliest
-        return sorted(incs, key=lambda i: (order.get(i.severity, 9), -len(i.affected_services), i.started_at))[0].id
+        return sorted(
+            incs, key=lambda i: (order.get(i.severity, 9), -len(i.affected_services), i.started_at)
+        )[0].id

@@ -17,7 +17,9 @@ def test_models_produce_one_score_per_node():
 def test_listwise_loss_decreases_when_root_scored_higher():
     batch = torch.tensor([0, 0, 0])
     y = torch.tensor([False, True, False])
-    assert graph_nll(torch.tensor([0.0, 5.0, 0.0]), batch, y) < graph_nll(torch.tensor([0.0, 0.0, 5.0]), batch, y)
+    assert graph_nll(torch.tensor([0.0, 5.0, 0.0]), batch, y) < graph_nll(
+        torch.tensor([0.0, 0.0, 5.0]), batch, y
+    )
 
 
 def test_training_beats_chance_and_roundtrips(tmp_path):

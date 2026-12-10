@@ -103,8 +103,12 @@ def _event_eval(episodes, alarms_list: list[np.ndarray], warmup: int = 4) -> dic
 
 def run_detection(data, cubes, tracker: Tracker, quick: bool) -> tuple[dict[str, Any], dict[str, Detector]]:
     train_normal = [cubes["train"][i] for i, ep in enumerate(data["train"]) if ep.fault is None]
-    detectors: list[Detector] = [ZScoreDetector(), LatencyDetector(), ErrorRateDetector(),
-                                 IsolationForestDetector(n_estimators=100 if quick else 200).fit(train_normal)]
+    detectors: list[Detector] = [
+        ZScoreDetector(),
+        LatencyDetector(),
+        ErrorRateDetector(),
+        IsolationForestDetector(n_estimators=100 if quick else 200).fit(train_normal),
+    ]
     grids = {
         "zscore": np.linspace(2, 15, 27),
         "latency": np.linspace(0.1, 1.5, 29),
@@ -124,8 +128,11 @@ def run_detection(data, cubes, tracker: Tracker, quick: bool) -> tuple[dict[str,
                     best = (ev["f1"], float(th), k)
         det = replace(det, threshold=best[1], min_consecutive=best[2])
         calibrated[det.name] = det
-        res: dict[str, Any] = {"threshold": det.threshold, "min_consecutive": det.min_consecutive,
-                               "val_event_f1": best[0]}
+        res: dict[str, Any] = {
+            "threshold": det.threshold,
+            "min_consecutive": det.min_consecutive,
+            "val_event_f1": best[0],
+        }
         for split in ("test", "test_ood_large"):
             scores = [det.scores(c) for c in cubes[split]]
             alarms = [_system_alarms(det, s) for s in scores]
@@ -134,13 +141,20 @@ def run_detection(data, cubes, tracker: Tracker, quick: bool) -> tuple[dict[str,
             p = np.concatenate([a[4:] for a in alarms])
             res[split] = {"event": ev, "window": binary_metrics(y, p)}
         out[det.name] = res
-        tracker.log_run(f"detect-{det.name}", {"threshold": det.threshold, "min_consecutive": det.min_consecutive},
-                        {"test_event_precision": res["test"]["event"]["precision"],
-                         "test_event_recall": res["test"]["event"]["recall"],
-                         "test_event_f1": res["test"]["event"]["f1"],
-                         "test_window_f1": res["test"]["window"]["f1"]})
-        print(f"[detect] {det.name:17s} th={det.threshold:.2f} k={det.min_consecutive} "
-              f"test P={res['test']['event']['precision']:.3f} R={res['test']['event']['recall']:.3f}")
+        tracker.log_run(
+            f"detect-{det.name}",
+            {"threshold": det.threshold, "min_consecutive": det.min_consecutive},
+            {
+                "test_event_precision": res["test"]["event"]["precision"],
+                "test_event_recall": res["test"]["event"]["recall"],
+                "test_event_f1": res["test"]["event"]["f1"],
+                "test_window_f1": res["test"]["window"]["f1"],
+            },
+        )
+        print(
+            f"[detect] {det.name:17s} th={det.threshold:.2f} k={det.min_consecutive} "
+            f"test P={res['test']['event']['precision']:.3f} R={res['test']['event']['recall']:.3f}"
+        )
     return out, calibrated
 
 
@@ -172,16 +186,21 @@ def run_localization(samples, normal_samples, tracker: Tracker, seeds: list[int]
     for name, fn in methods.items():
         entry = {}
         for split in eval_splits:
-            summary, ranks = _eval_scores(samples[split], lambda s, fn=fn: fn(s.x, s.edge_index, s.kinds, rng), rng)
+            summary, ranks = _eval_scores(
+                samples[split], lambda s, fn=fn: fn(s.x, s.edge_index, s.kinds, rng), rng
+            )
             entry[split] = summary
             if split == "test":
-                results["breakdowns"][name] = {k: _breakdown(samples[split], ranks, k)
-                                               for k in ("fault_type", "intensity", "root_kind")}
+                results["breakdowns"][name] = {
+                    k: _breakdown(samples[split], ranks, k) for k in ("fault_type", "intensity", "root_kind")
+                }
                 results["per_episode"][name] = ranks
         results["methods"][name] = {"kind": "baseline", **entry}
         tracker.log_run(f"loc-{name}", {"method": name}, {f"test_{k}": v for k, v in entry["test"].items()})
-        print(f"[loc] {name:26s} top1={entry['test']['top1']:.3f} top3={entry['test']['top3']:.3f} "
-              f"ood_top3={entry['test_ood_large']['top3']:.3f}")
+        print(
+            f"[loc] {name:26s} top1={entry['test']['top1']:.3f} top3={entry['test']['top3']:.3f} "
+            f"ood_top3={entry['test_ood_large']['top3']:.3f}"
+        )
 
     # --- GNNs + graph-free ablation --------------------------------------------------------
     epochs = 25 if quick else 80
@@ -197,25 +216,42 @@ def run_localization(samples, normal_samples, tracker: Tracker, seeds: list[int]
                 summary, ranks = _eval_scores(samples[split], ranker.predict_proba, rng)
                 per_seed[split].append(summary)
                 if split == "test" and seed == seeds[0]:
-                    results["breakdowns"][model] = {k: _breakdown(samples[split], ranks, k)
-                                                    for k in ("fault_type", "intensity", "root_kind")}
+                    results["breakdowns"][model] = {
+                        k: _breakdown(samples[split], ranks, k)
+                        for k in ("fault_type", "intensity", "root_kind")
+                    }
                     results["per_episode"][model] = ranks
-            tracker.log_run(f"loc-{model}-s{seed}", {**asdict(cfg), "feature_mask": "all"},
-                            {**{f"test_{k}": v for k, v in per_seed["test"][-1].items()},
-                             "best_val_mrr": info["best_val_mrr"], "epochs_run": info["epochs_run"],
-                             "train_seconds": train_s}, history=info["history"])
+            tracker.log_run(
+                f"loc-{model}-s{seed}",
+                {**asdict(cfg), "feature_mask": "all"},
+                {
+                    **{f"test_{k}": v for k, v in per_seed["test"][-1].items()},
+                    "best_val_mrr": info["best_val_mrr"],
+                    "epochs_run": info["epochs_run"],
+                    "train_seconds": train_s,
+                },
+                history=info["history"],
+            )
             if seed == seeds[0]:
                 trained[model] = ranker
-            print(f"[loc] {model:10s} seed={seed} top1={per_seed['test'][-1]['top1']:.3f} "
-                  f"top3={per_seed['test'][-1]['top3']:.3f} ({train_s:.0f}s, {info['epochs_run']} ep)")
+            print(
+                f"[loc] {model:10s} seed={seed} top1={per_seed['test'][-1]['top1']:.3f} "
+                f"top3={per_seed['test'][-1]['top3']:.3f} ({train_s:.0f}s, {info['epochs_run']} ep)"
+            )
         results["methods"][model] = {
             "kind": "learned",
             "seeds": seeds,
-            **{split: {m: mean_std([r[m] for r in per_seed[split]]) for m in ("top1", "top3", "top5", "mrr", "mean_rank")}
-               for split in eval_splits},
+            **{
+                split: {
+                    m: mean_std([r[m] for r in per_seed[split]])
+                    for m in ("top1", "top3", "top5", "mrr", "mean_rank")
+                }
+                for split in eval_splits
+            },
         }
     results["random_top3_expected_test"] = localization_summary(
-        [1] * len(samples["test"]), [s.x.shape[0] for s in samples["test"]])["random_top3_expected"]
+        [1] * len(samples["test"]), [s.x.shape[0] for s in samples["test"]]
+    )["random_top3_expected"]
     return results, trained, iforest
 
 
@@ -240,10 +276,15 @@ def run_ablations(samples, tracker: Tracker, seeds: list[int], quick: bool) -> d
             summary, _ = _eval_scores(samples["test"], ranker.predict_proba, None)
             for m in ("top1", "top3", "mrr"):
                 tops[m].append(summary[m])
-            tracker.log_run(f"ablation-{name}-s{seed}", {"variant": name, **asdict(cfg)},
-                            {f"test_{k}": v for k, v in summary.items()})
+            tracker.log_run(
+                f"ablation-{name}-s{seed}",
+                {"variant": name, **asdict(cfg)},
+                {f"test_{k}": v for k, v in summary.items()},
+            )
         out[name] = {m: mean_std(v) for m, v in tops.items()}
-        print(f"[ablation] {name:28s} top1={out[name]['top1']['mean']:.3f} top3={out[name]['top3']['mean']:.3f}")
+        print(
+            f"[ablation] {name:28s} top1={out[name]['top1']['mean']:.3f} top3={out[name]['top3']['mean']:.3f}"
+        )
     return out
 
 
@@ -253,8 +294,11 @@ def run_end_to_end(data, cubes, detector: Detector, ranker, split: str = "test")
     eps = [(ep, c) for ep, c in zip(data[split], cubes[split], strict=True) if ep.fault]
     for ep, cube in eps:
         alarms = _system_alarms(detector, detector.scores(cube))
-        hits = [t for t in range(max(4, ep.fault.start - 1), min(len(alarms), ep.fault.start + DETECT_WINDOW + 1))
-                if alarms[t]]
+        hits = [
+            t
+            for t in range(max(4, ep.fault.start - 1), min(len(alarms), ep.fault.start + DETECT_WINDOW + 1))
+            if alarms[t]
+        ]
         if not hits:
             missed += 1
             ranks.append(ep.topology.n)  # undetected incident: no localization
@@ -273,8 +317,10 @@ def main() -> None:
 
     splits = DEFAULT_SPLITS
     if args.quick:
-        splits = [SplitConfig(s.name, s.seed_offset, max(3, s.n_topologies // 15), s.min_nodes, s.max_nodes,
-                              4, 1) for s in DEFAULT_SPLITS]
+        splits = [
+            SplitConfig(s.name, s.seed_offset, max(3, s.n_topologies // 15), s.min_nodes, s.max_nodes, 4, 1)
+            for s in DEFAULT_SPLITS
+        ]
     seeds = [0] if args.quick else list(range(args.seeds))
     started = time.time()
     tracker = Tracker(experiment="rca-quick" if args.quick else "rca-suite")
@@ -282,15 +328,22 @@ def main() -> None:
     data = load_or_generate(REPO_ROOT / "data" / "synthetic", splits)
     print({k: len(v) for k, v in data.items()}, f"dataset {time.time() - started:.0f}s")
     cubes = {k: [episode_cube(ep) for ep in v] for k, v in data.items()}
-    samples = {k: [episode_sample(ep, c) for ep, c in zip(v, cubes[k], strict=True) if ep.fault]
-               for k, v in data.items()}
-    normal_samples = {k: [episode_sample(ep, c) for ep, c in zip(v, cubes[k], strict=True) if not ep.fault]
-                      for k, v in data.items()}
+    samples = {
+        k: [episode_sample(ep, c) for ep, c in zip(v, cubes[k], strict=True) if ep.fault]
+        for k, v in data.items()
+    }
+    normal_samples = {
+        k: [episode_sample(ep, c) for ep, c in zip(v, cubes[k], strict=True) if not ep.fault]
+        for k, v in data.items()
+    }
 
     detection, calibrated = run_detection(data, cubes, tracker, args.quick)
     localization, trained, iforest = run_localization(samples, normal_samples, tracker, seeds, args.quick)
-    ablations = {} if args.skip_ablations else run_ablations(samples, tracker, seeds[:2] if not args.quick else seeds,
-                                                             args.quick)
+    ablations = (
+        {}
+        if args.skip_ablations
+        else run_ablations(samples, tracker, seeds[:2] if not args.quick else seeds, args.quick)
+    )
     best_det = max(calibrated.values(), key=lambda d: detection[d.name]["val_event_f1"])
     e2e = {m: run_end_to_end(data, cubes, best_det, trained[m]) for m in ("graphsage", "gat")}
 
@@ -302,17 +355,27 @@ def main() -> None:
         with (out_dir / fname).open("wb") as fh:
             pickle.dump(obj, fh)
         write_metadata(out_dir / fname, "sklearn-pickle", {"feature_names": FEATURE_NAMES})
-    (out_dir / "detectors.json").write_text(json.dumps(
-        {n: {"threshold": d.threshold, "min_consecutive": d.min_consecutive} for n, d in calibrated.items()}, indent=2))
+    (out_dir / "detectors.json").write_text(
+        json.dumps(
+            {
+                n: {"threshold": d.threshold, "min_consecutive": d.min_consecutive}
+                for n, d in calibrated.items()
+            },
+            indent=2,
+        )
+    )
 
     summary = {
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "runtime_seconds": round(time.time() - started, 1),
         "quick": args.quick,
-        "dataset": {"config_hash": config_hash(splits), "splits": [asdict(s) for s in splits],
-                    "episodes": {k: len(v) for k, v in data.items()},
-                    "fault_episodes": {k: len(v) for k, v in samples.items()},
-                    "mean_nodes": {k: float(np.mean([s.x.shape[0] for s in v])) for k, v in samples.items()}},
+        "dataset": {
+            "config_hash": config_hash(splits),
+            "splits": [asdict(s) for s in splits],
+            "episodes": {k: len(v) for k, v in data.items()},
+            "fault_episodes": {k: len(v) for k, v in samples.items()},
+            "mean_nodes": {k: float(np.mean([s.x.shape[0] for s in v])) for k, v in samples.items()},
+        },
         "features": FEATURE_NAMES,
         "detection": detection,
         "best_detector": best_det.name,
@@ -323,7 +386,9 @@ def main() -> None:
     RESULTS.mkdir(parents=True, exist_ok=True)
     name = "summary_quick.json" if args.quick else "summary.json"
     (RESULTS / name).write_text(json.dumps(summary, indent=2))
-    (RESULTS / name.replace("summary", "per_episode_ranks")).write_text(json.dumps(localization["per_episode"]))
+    (RESULTS / name.replace("summary", "per_episode_ranks")).write_text(
+        json.dumps(localization["per_episode"])
+    )
     write_manifest(out_dir)
     tracker.log_artifact(RESULTS / name)
     print(f"done in {time.time() - started:.0f}s -> {RESULTS / name}")

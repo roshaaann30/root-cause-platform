@@ -32,7 +32,7 @@ class UpstreamError(Exception):
 def create_app(service: str, *, telemetry: bool | None = None) -> FastAPI:
     if telemetry is None:
         telemetry = os.environ.get("SHOPAPP_TELEMETRY", "1") != "0"
-    tracer =setup_telemetry(service) if telemetry else trace.get_tracer(f"shopapp.{service}")
+    tracer = setup_telemetry(service) if telemetry else trace.get_tracer(f"shopapp.{service}")
     app = FastAPI(title=f"shopapp-{service}")
     app.state.service = service
     app.state.tracer = tracer
@@ -56,12 +56,16 @@ def create_app(service: str, *, telemetry: bool | None = None) -> FastAPI:
                 response: Response = await call_next(request)
             except UpstreamError as exc:
                 log.error(
-                    "dependency call failed: %s", exc, extra={"ctx": {"route": route, "dependency": exc.service}}
+                    "dependency call failed: %s",
+                    exc,
+                    extra={"ctx": {"route": route, "dependency": exc.service}},
                 )
                 span.record_exception(exc)
                 response = JSONResponse({"error": str(exc)}, status_code=502 if exc.status != 504 else 504)
             except Exception as exc:  # noqa: BLE001 - this is the service's last-resort handler
-                log.exception("unhandled error processing %s %s", request.method, route, extra={"ctx": {"route": route}})
+                log.exception(
+                    "unhandled error processing %s %s", request.method, route, extra={"ctx": {"route": route}}
+                )
                 span.record_exception(exc)
                 response = JSONResponse({"error": type(exc).__name__, "detail": str(exc)}, status_code=500)
             status = response.status_code

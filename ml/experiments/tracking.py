@@ -29,15 +29,18 @@ class Tracker:
             store.mkdir(exist_ok=True)
             mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", f"sqlite:///{store / 'mlflow.db'}"))
             if mlflow.get_experiment_by_name(experiment) is None:
-                mlflow.create_experiment(experiment, artifact_location=(store / "artifacts" / experiment).as_uri())
+                mlflow.create_experiment(
+                    experiment, artifact_location=(store / "artifacts" / experiment).as_uri()
+                )
             mlflow.set_experiment(experiment)
             self._mlflow = mlflow
         except Exception as exc:  # pragma: no cover - depends on environment
             print(f"[tracking] MLflow unavailable ({exc}); logging to {self.jsonl} only")
             self._mlflow = None
 
-    def log_run(self, name: str, params: dict[str, Any], metrics: dict[str, Any],
-                history: list[dict] | None = None) -> None:
+    def log_run(
+        self, name: str, params: dict[str, Any], metrics: dict[str, Any], history: list[dict] | None = None
+    ) -> None:
         clean = {k: float(v) for k, v in metrics.items() if isinstance(v, int | float)}
         with self.jsonl.open("a") as fh:
             fh.write(json.dumps({"run": name, "params": params, "metrics": clean}, default=str) + "\n")

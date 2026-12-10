@@ -22,7 +22,9 @@ from services.worker import PermanentJobError, Worker
 
 @pytest.fixture
 def q(db):
-    db.execute(update(Job).where(Job.status.in_(["queued", "retrying", "running"])).values(status="cancelled"))
+    db.execute(
+        update(Job).where(Job.status.in_(["queued", "retrying", "running"])).values(status="cancelled")
+    )
     db.commit()
     return db
 
@@ -79,7 +81,9 @@ def test_permanently_failed_after_max_attempts(q):
     q.commit()
     w = Worker(worker_id="w-fail", lease_s=30)
     for _ in range(2):
-        q.execute(update(Job).where(Job.id == j.id).values(run_after=datetime.now(UTC) - timedelta(seconds=1)))
+        q.execute(
+            update(Job).where(Job.id == j.id).values(run_after=datetime.now(UTC) - timedelta(seconds=1))
+        )
         q.commit()
         assert w.run_once()
     final = _job(q, j.id)
@@ -196,9 +200,24 @@ def test_concurrent_duplicate_submissions_create_one_job(q):
 
 def _spawn_worker(lease: float) -> subprocess.Popen:
     env = {**os.environ, "PYTHONPATH": str(REPO_ROOT)}
-    return subprocess.Popen([sys.executable, "-m", "rcp.cli", "worker", "--kinds", "diagnostic.sleep",
-                             "--lease", str(lease), "--poll", "0.1"], cwd=REPO_ROOT, env=env,
-                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    return subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "rcp.cli",
+            "worker",
+            "--kinds",
+            "diagnostic.sleep",
+            "--lease",
+            str(lease),
+            "--poll",
+            "0.1",
+        ],
+        cwd=REPO_ROOT,
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+    )
 
 
 def test_worker_process_killed_mid_job_is_recovered_by_another_worker(q):
@@ -209,7 +228,9 @@ def test_worker_process_killed_mid_job_is_recovered_by_another_worker(q):
     try:
         deadline = time.monotonic() + 30
         while _job(q, j.id).status != "running":
-            assert time.monotonic() < deadline, first.stderr.read().decode()[-2000:] if first.poll() else "not claimed"
+            assert time.monotonic() < deadline, (
+                first.stderr.read().decode()[-2000:] if first.poll() else "not claimed"
+            )
             time.sleep(0.1)
         first.send_signal(signal.SIGKILL)
         first.wait(10)
@@ -222,8 +243,11 @@ def test_worker_process_killed_mid_job_is_recovered_by_another_worker(q):
         deadline = time.monotonic() + 45
         while _job(q, j.id).status != "completed":
             if _job(q, j.id).status == "retrying":  # skip the backoff wait in the test
-                q.execute(update(Job).where(Job.id == j.id, Job.status == "retrying")
-                          .values(run_after=datetime.now(UTC)))
+                q.execute(
+                    update(Job)
+                    .where(Job.id == j.id, Job.status == "retrying")
+                    .values(run_after=datetime.now(UTC))
+                )
                 q.commit()
             assert time.monotonic() < deadline, f"not recovered: {_job(q, j.id).status}"
             time.sleep(0.2)

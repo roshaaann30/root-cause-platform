@@ -56,24 +56,43 @@ def handle_investigation(job: Job) -> dict[str, Any]:
         if inv.status == "completed":
             return {"investigation_id": inv_id, "skipped": "already completed"}
         if job.attempts > 1:  # resume after a crash or failure: invalidate half-finished artifacts
-            stale = s.scalars(select(Patch).where(Patch.investigation_id == inv_id,
-                                                  Patch.status.in_(["proposed", "verifying"]))).all()
+            stale = s.scalars(
+                select(Patch).where(
+                    Patch.investigation_id == inv_id, Patch.status.in_(["proposed", "verifying"])
+                )
+            ).all()
             for p in stale:
                 p.status = "rejected"
-                s.add(VerificationRun(patch_id=p.id, status="error", sandbox="none", duration_s=0.0,
-                                      verdict_reason=f"interrupted: attempt {job.attempts - 1} did not finish"))
+                s.add(
+                    VerificationRun(
+                        patch_id=p.id,
+                        status="error",
+                        sandbox="none",
+                        duration_s=0.0,
+                        verdict_reason=f"interrupted: attempt {job.attempts - 1} did not finish",
+                    )
+                )
             seq = max([st.seq for st in inv.steps], default=0) + 1
-            s.add(InvestigationStep(investigation_id=inv_id, seq=seq, kind="node",
-                                    title=f"Retrying investigation (attempt {job.attempts} of {job.max_attempts})",
-                                    detail={"previous_error": job.last_error, "stale_patches": [p.id for p in stale]}))
+            s.add(
+                InvestigationStep(
+                    investigation_id=inv_id,
+                    seq=seq,
+                    kind="node",
+                    title=f"Retrying investigation (attempt {job.attempts} of {job.max_attempts})",
+                    detail={"previous_error": job.last_error, "stale_patches": [p.id for p in stale]},
+                )
+            )
             inv.status, inv.error, inv.finished_at = "queued", None, None
             s.commit()
     InvestigationRunner(inv_id).run()
     with SessionLocal() as s:
         inv = s.get(Investigation, inv_id)
         assert inv is not None
-        return {"investigation_id": inv_id, "status": inv.status,
-                "verified_patch_id": (inv.report or {}).get("verified_patch_id")}
+        return {
+            "investigation_id": inv_id,
+            "status": inv.status,
+            "verified_patch_id": (inv.report or {}).get("verified_patch_id"),
+        }
 
 
 def handle_verification(job: Job) -> dict[str, Any]:
@@ -88,9 +107,19 @@ def handle_verification(job: Job) -> dict[str, Any]:
         v = verify(get_settings().target_repo, patch.base_commit, patch.diff, select_backend())
         if v.status == "error":  # environment problem, not a verdict: retry later
             raise RuntimeError(v.reason)
-        s.add(VerificationRun(patch_id=patch.id, status=v.status, sandbox=v.sandbox, baseline=v.baseline,
-                              patched=v.patched, verdict_reason=v.reason, checks=v.checks, log=v.log[-60000:],
-                              duration_s=v.duration_s))
+        s.add(
+            VerificationRun(
+                patch_id=patch.id,
+                status=v.status,
+                sandbox=v.sandbox,
+                baseline=v.baseline,
+                patched=v.patched,
+                verdict_reason=v.reason,
+                checks=v.checks,
+                log=v.log[-60000:],
+                duration_s=v.duration_s,
+            )
+        )
         if patch.status in ("verified", "rejected", "proposed"):
             patch.status = "verified" if v.status == "passed" else "rejected"
         s.commit()
@@ -99,7 +128,11 @@ def handle_verification(job: Job) -> dict[str, Any]:
 
 def handle_sleep(job: Job) -> dict[str, Any]:
     p = job.payload
-    seconds = float(p.get("seconds_on_retry", p.get("seconds", 0))) if job.attempts > 1 else float(p.get("seconds", 0))
+    seconds = (
+        float(p.get("seconds_on_retry", p.get("seconds", 0)))
+        if job.attempts > 1
+        else float(p.get("seconds", 0))
+    )
     time.sleep(seconds)
     if job.attempts <= int(p.get("fail_times", 0)):
         raise RuntimeError(f"diagnostic failure on attempt {job.attempts}")
@@ -115,9 +148,17 @@ HANDLERS: dict[str, Handler] = {
 
 # -------------------------------------------------------------------------------- worker --
 class Worker:
-    def __init__(self, worker_id: str | None = None, *, lease_s: float | None = None,
-                 heartbeat_s: float | None = None, poll_s: float = 1.0, reap_every_s: float = 5.0,
-                 kinds: list[str] | None = None, handlers: dict[str, Handler] | None = None) -> None:
+    def __init__(
+        self,
+        worker_id: str | None = None,
+        *,
+        lease_s: float | None = None,
+        heartbeat_s: float | None = None,
+        poll_s: float = 1.0,
+        reap_every_s: float = 5.0,
+        kinds: list[str] | None = None,
+        handlers: dict[str, Handler] | None = None,
+    ) -> None:
         s = get_settings()
         self.id = worker_id or f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:6]}"
         self.lease_s = lease_s or s.worker_lease_seconds
@@ -174,7 +215,10 @@ class Worker:
                 return False
             s.expunge(job)
         handler = self.handlers.get(job.kind)
-        log.info("job started", extra={"job_id": job.id, "kind": job.kind, "attempt": job.attempts, "worker": self.id})
+        log.info(
+            "job started",
+            extra={"job_id": job.id, "kind": job.kind, "attempt": job.attempts, "worker": self.id},
+        )
         done, lost = threading.Event(), threading.Event()
         hb = threading.Thread(target=self._heartbeat_loop, args=(job.id, done, lost), daemon=True)
         hb.start()
@@ -195,7 +239,9 @@ class Worker:
         else:
             done.set()
             with SessionLocal() as s:
-                ok = jobs.complete(s, job.id, self.id, {**result, "seconds": round(time.monotonic() - started, 3)})
+                ok = jobs.complete(
+                    s, job.id, self.id, {**result, "seconds": round(time.monotonic() - started, 3)}
+                )
             if not ok:
                 log.error("completed after losing the lease; result discarded", extra={"job_id": job.id})
             else:

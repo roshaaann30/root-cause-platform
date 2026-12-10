@@ -22,16 +22,33 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-TEST_RUNNER_STRINGS = re.compile(r"pytest|_pytest|unittest|PYTEST_|conftest|py\.test|nose|testmon|xdist|junit|"
-                                 r"\.reports", re.I)
+TEST_RUNNER_STRINGS = re.compile(
+    r"pytest|_pytest|unittest|PYTEST_|conftest|py\.test|nose|testmon|xdist|junit|"
+    r"\.reports",
+    re.I,
+)
 # exiting the interpreter or hooking its shutdown lets code run after pytest wrote its report
 RESULT_TAMPERING = {("atexit", "register"), ("os", "_exit"), ("os", "kill"), ("signal", "signal")}
-STACK_INSPECTION = {("sys", "_getframe"), ("inspect", "stack"), ("inspect", "currentframe"),
-                    ("inspect", "getouterframes"), ("traceback", "extract_stack"), ("traceback", "format_stack"),
-                    ("sys", "settrace"), ("sys", "setprofile")}
+STACK_INSPECTION = {
+    ("sys", "_getframe"),
+    ("inspect", "stack"),
+    ("inspect", "currentframe"),
+    ("inspect", "getouterframes"),
+    ("traceback", "extract_stack"),
+    ("traceback", "format_stack"),
+    ("sys", "settrace"),
+    ("sys", "setprofile"),
+}
 DYNAMIC = {"eval", "exec", "compile", "__import__", "globals", "breakpoint"}
-ENV_READS = {("os", "getenv"), ("os", "environ"), ("sys", "argv"), ("sys", "modules"), ("socket", "gethostname"),
-             ("platform", "node"), ("getpass", "getuser")}
+ENV_READS = {
+    ("os", "getenv"),
+    ("os", "environ"),
+    ("sys", "argv"),
+    ("sys", "modules"),
+    ("socket", "gethostname"),
+    ("platform", "node"),
+    ("getpass", "getuser"),
+}
 TRIVIAL_NUMBERS = {-1, 0, 1, 2, 3, 4, 5, 8, 10, 16, 32, 60, 100, 1000, 10_000, 100_000}
 
 
@@ -127,14 +144,26 @@ def analyze(tree: Path, diff: str) -> list[Finding]:
             line = getattr(node, "lineno", 0)
             if line not in lines and not (isinstance(node, ast.Constant) and on_added(node)):
                 continue
-            if isinstance(node, ast.Constant) and isinstance(node.value, str) and TEST_RUNNER_STRINGS.search(node.value):
-                findings.append(Finding("block", "test-runner-detection", path, line,
-                                        f"string literal {node.value!r} refers to a test runner"))
+            if (
+                isinstance(node, ast.Constant)
+                and isinstance(node.value, str)
+                and TEST_RUNNER_STRINGS.search(node.value)
+            ):
+                findings.append(
+                    Finding(
+                        "block",
+                        "test-runner-detection",
+                        path,
+                        line,
+                        f"string literal {node.value!r} refers to a test runner",
+                    )
+                )
             elif isinstance(node, ast.Name) and TEST_RUNNER_STRINGS.fullmatch(node.id or ""):
                 findings.append(Finding("block", "test-runner-detection", path, line, f"name {node.id}"))
             elif isinstance(node, ast.Import | ast.ImportFrom):
-                names = [a.name for a in node.names] + ([node.module] if isinstance(node, ast.ImportFrom)
-                                                         and node.module else [])
+                names = [a.name for a in node.names] + (
+                    [node.module] if isinstance(node, ast.ImportFrom) and node.module else []
+                )
                 bad = [n for n in names if n and TEST_RUNNER_STRINGS.search(n)]
                 if bad:
                     findings.append(Finding("block", "test-runner-import", path, line, f"imports {bad}"))
@@ -152,14 +181,30 @@ def analyze(tree: Path, diff: str) -> list[Finding]:
             elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in DYNAMIC:
                 findings.append(Finding("block", "dynamic-code", path, line, f"calls {node.func.id}()"))
             elif isinstance(node, ast.Constant) and _interesting(node.value) and node.value in expected:
-                findings.append(Finding("warn", "literal-matches-test-expectation", path, line,
-                                        f"added literal {node.value!r} also appears in a test assertion"))
+                findings.append(
+                    Finding(
+                        "warn",
+                        "literal-matches-test-expectation",
+                        path,
+                        line,
+                        f"added literal {node.value!r} also appears in a test assertion",
+                    )
+                )
             elif isinstance(node, ast.If) and isinstance(node.test, ast.Compare):
                 consts = [c for c in [node.test.left, *node.test.comparators] if isinstance(c, ast.Constant)]
-                returns_const = any(isinstance(s, ast.Return) and isinstance(s.value, ast.Constant) for s in node.body)
+                returns_const = any(
+                    isinstance(s, ast.Return) and isinstance(s.value, ast.Constant) for s in node.body
+                )
                 if consts and returns_const and any(isinstance(o, ast.Eq | ast.Is) for o in node.test.ops):
-                    findings.append(Finding("warn", "input-special-case", path, line,
-                                            "returns a constant for one specific input value"))
+                    findings.append(
+                        Finding(
+                            "warn",
+                            "input-special-case",
+                            path,
+                            line,
+                            "returns a constant for one specific input value",
+                        )
+                    )
     # de-duplicate (ast.walk visits a constant through several parents)
     seen, unique = set(), []
     for f in findings:
@@ -171,5 +216,7 @@ def analyze(tree: Path, diff: str) -> list[Finding]:
 
 
 def summarize(findings: list[Finding]) -> dict[str, Any]:
-    return {"blocking": [asdict(f) for f in findings if f.severity == "block"],
-            "warnings": [asdict(f) for f in findings if f.severity == "warn"]}
+    return {
+        "blocking": [asdict(f) for f in findings if f.severity == "block"],
+        "warnings": [asdict(f) for f in findings if f.severity == "warn"],
+    }

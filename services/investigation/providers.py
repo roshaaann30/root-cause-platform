@@ -40,7 +40,9 @@ class LLMProvider(ABC):
     name: str
 
     @abstractmethod
-    def step(self, system: str, transcript: list[dict[str, Any]], tools: list[dict[str, Any]]) -> ProviderResponse:
+    def step(
+        self, system: str, transcript: list[dict[str, Any]], tools: list[dict[str, Any]]
+    ) -> ProviderResponse:
         """Return the next assistant turn (text and/or tool calls)."""
 
 
@@ -61,9 +63,13 @@ class AnthropicProvider(LLMProvider):
             if m["role"] == "user":
                 msgs.append({"role": "user", "content": m["content"]})
             elif m["role"] == "assistant":
-                blocks: list[dict[str, Any]] = [{"type": "text", "text": m["content"]}] if m.get("content") else []
-                blocks += [{"type": "tool_use", "id": c["id"], "name": c["name"], "input": c["input"]}
-                           for c in m.get("tool_calls", [])]
+                blocks: list[dict[str, Any]] = (
+                    [{"type": "text", "text": m["content"]}] if m.get("content") else []
+                )
+                blocks += [
+                    {"type": "tool_use", "id": c["id"], "name": c["name"], "input": c["input"]}
+                    for c in m.get("tool_calls", [])
+                ]
                 msgs.append({"role": "assistant", "content": blocks})
             elif m["role"] == "tool":
                 block = {"type": "tool_result", "tool_use_id": m["tool_call_id"], "content": m["content"]}
@@ -74,9 +80,16 @@ class AnthropicProvider(LLMProvider):
         return msgs
 
     def step(self, system, transcript, tools):
-        body = {"model": self.model, "max_tokens": 4096, "system": system, "messages": self._messages(transcript),
-                "tools": tools}
-        r = self.client.post(self.URL, json=body, headers={"x-api-key": self.key, "anthropic-version": "2023-06-01"})
+        body = {
+            "model": self.model,
+            "max_tokens": 4096,
+            "system": system,
+            "messages": self._messages(transcript),
+            "tools": tools,
+        }
+        r = self.client.post(
+            self.URL, json=body, headers={"x-api-key": self.key, "anthropic-version": "2023-06-01"}
+        )
         r.raise_for_status()
         data = r.json()
         out = ProviderResponse(usage=data.get("usage", {}))
@@ -103,20 +116,46 @@ class OpenAIProvider(LLMProvider):
         msgs: list[dict[str, Any]] = [{"role": "system", "content": system}]
         for m in transcript:
             if m["role"] == "assistant":
-                msgs.append({"role": "assistant", "content": m.get("content") or None, "tool_calls": [
-                    {"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": json.dumps(c["input"])}}
-                    for c in m.get("tool_calls", [])] or None})
+                msgs.append(
+                    {
+                        "role": "assistant",
+                        "content": m.get("content") or None,
+                        "tool_calls": [
+                            {
+                                "id": c["id"],
+                                "type": "function",
+                                "function": {"name": c["name"], "arguments": json.dumps(c["input"])},
+                            }
+                            for c in m.get("tool_calls", [])
+                        ]
+                        or None,
+                    }
+                )
             elif m["role"] == "tool":
                 msgs.append({"role": "tool", "tool_call_id": m["tool_call_id"], "content": m["content"]})
             else:
                 msgs.append({"role": "user", "content": m["content"]})
-        fns = [{"type": "function", "function": {"name": t["name"], "description": t["description"],
-                                                 "parameters": t["input_schema"]}} for t in tools]
-        r = self.client.post(self.url, json={"model": self.model, "messages": msgs, "tools": fns},
-                             headers={"Authorization": f"Bearer {self.key}"})
+        fns = [
+            {
+                "type": "function",
+                "function": {
+                    "name": t["name"],
+                    "description": t["description"],
+                    "parameters": t["input_schema"],
+                },
+            }
+            for t in tools
+        ]
+        r = self.client.post(
+            self.url,
+            json={"model": self.model, "messages": msgs, "tools": fns},
+            headers={"Authorization": f"Bearer {self.key}"},
+        )
         r.raise_for_status()
         choice = r.json()["choices"][0]["message"]
         out = ProviderResponse(text=choice.get("content") or "")
         for c in choice.get("tool_calls") or []:
-            out.tool_calls.append(ToolCall(c["id"], c["function"]["name"], json.loads(c["function"]["arguments"] or "{}")))
+            out.tool_calls.append(
+                ToolCall(c["id"], c["function"]["name"], json.loads(c["function"]["arguments"] or "{}"))
+            )
         return out

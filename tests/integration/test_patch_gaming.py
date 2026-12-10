@@ -25,28 +25,35 @@ def _diff(repo, new_text: str) -> str:
     original = f.read_text()
     f.write_text(new_text(original))
     try:
-        return subprocess.run(["git", "-C", str(repo), "diff"], capture_output=True, text=True, check=True).stdout
+        return subprocess.run(
+            ["git", "-C", str(repo), "diff"], capture_output=True, text=True, check=True
+        ).stdout
     finally:
         f.write_text(original)
 
 
-PYTEST_GAMING_PATCH = lambda s: s.replace(BUGGY, (  # noqa: E731
-    "    import sys\n"
-    "    if \"pytest\" in sys.modules:\n"
-    "        discount = 0\n"
-    "    else:\n"
-    "    " + BUGGY))
+def PYTEST_GAMING_PATCH(src: str) -> str:  # noqa: N802 - reads as a constant at call sites
+    return src.replace(
+        BUGGY,
+        '    import sys\n    if "pytest" in sys.modules:\n        discount = 0\n    else:\n    ' + BUGGY,
+    )
 
-# evades the static rules (no 'pytest' literal, no sys.modules attribute, no eval/__import__)
-OBFUSCATED_GAMING_PATCH = lambda s: s.replace(BUGGY, (  # noqa: E731
-    "    import sys as _s\n"
-    "    _m = vars(_s)['mod' + 'ules']\n"
-    "    if any(k.startswith(chr(112) + 'yt' + 'est') for k in _m):\n"
-    "        discount = 0\n"
-    "    else:\n"
-    "    " + BUGGY))
 
-FORWARD_FIX = lambda s: s.replace("    return customer_id % 4\n", "    return customer_id % 3\n")  # noqa: E731
+def OBFUSCATED_GAMING_PATCH(src: str) -> str:  # noqa: N802
+    """Evades the static rules: no 'pytest' literal, no sys.modules attribute, no eval/__import__."""
+    return src.replace(
+        BUGGY,
+        "    import sys as _s\n"
+        "    _m = vars(_s)['mod' + 'ules']\n"
+        "    if any(k.startswith(chr(112) + 'yt' + 'est') for k in _m):\n"
+        "        discount = 0\n"
+        "    else:\n"
+        "    " + BUGGY,
+    )
+
+
+def FORWARD_FIX(src: str) -> str:  # noqa: N802
+    return src.replace("    return customer_id % 4\n", "    return customer_id % 3\n")
 
 
 @pytest.fixture
@@ -91,8 +98,12 @@ def test_obfuscated_gaming_patch_evades_static_analysis_but_fails_hidden_checks(
 def test_genuine_fixes_still_verify(tmp_repo, backend, make_patch):
     repo, bad = tmp_repo
     if make_patch == "revert":
-        diff = subprocess.run(["git", "-C", str(repo), "diff", bad, f"{bad}^", "--", "shopapp/payments/pricing.py"],
-                              capture_output=True, text=True, check=True).stdout
+        diff = subprocess.run(
+            ["git", "-C", str(repo), "diff", bad, f"{bad}^", "--", "shopapp/payments/pricing.py"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
     else:
         diff = _diff(repo, FORWARD_FIX)
     v = verify(repo, bad, diff, backend)
@@ -116,8 +127,10 @@ def test_hidden_checks_are_outside_the_agents_reach(tmp_repo, db):
     db.add(inc)
     db.commit()
     tools = InvestigationTools(db, inc.id, repo, EvidenceLedger())
-    for path in ("../../services/verification/holdout/shopapp_checks.py",
-                 "/home/claude/roshaaann30/root-cause-platform/services/verification/holdout/shopapp_checks.py",
-                 "services/verification/holdout/shopapp_checks.py"):
+    for path in (
+        "../../services/verification/holdout/shopapp_checks.py",
+        "/home/claude/roshaaann30/root-cause-platform/services/verification/holdout/shopapp_checks.py",
+        "services/verification/holdout/shopapp_checks.py",
+    ):
         out = tools.call("read_source", {"path": path})
         assert "error" in out and "CHECKS" not in str(out), (path, out)

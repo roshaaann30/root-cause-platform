@@ -57,8 +57,19 @@ class LiveEnvironment:
         port = self.services[name]
         logf = (self.telemetry_dir / f"{name}.stdout.log").open("ab")
         self._procs[name] = subprocess.Popen(
-            [sys.executable, "-m", "uvicorn", f"shopapp.{name}.app:app", "--host", "127.0.0.1",
-             "--port", str(port), "--log-level", "warning", "--no-access-log"],
+            [
+                sys.executable,
+                "-m",
+                "uvicorn",
+                f"shopapp.{name}.app:app",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                str(port),
+                "--log-level",
+                "warning",
+                "--no-access-log",
+            ],
             cwd=self.target_repo,
             env=self._env(),
             stdout=logf,
@@ -75,7 +86,10 @@ class LiveEnvironment:
                 if proc.poll() is not None:
                     raise RuntimeError(f"service {name} exited with code {proc.returncode}")
                 try:
-                    if httpx.get(f"http://127.0.0.1:{self.services[name]}/healthz", timeout=0.5).status_code == 200:
+                    if (
+                        httpx.get(f"http://127.0.0.1:{self.services[name]}/healthz", timeout=0.5).status_code
+                        == 200
+                    ):
                         pending.discard(name)
                 except httpx.HTTPError:
                     pass
@@ -100,13 +114,25 @@ class LiveEnvironment:
 
     def _head(self) -> str:
         return subprocess.run(
-            ["git", "-C", str(self.target_repo), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+            ["git", "-C", str(self.target_repo), "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
         ).stdout.strip()
 
     def _record_deploy(self, name: str, commit: str, initial: bool = False) -> None:
         with (self.telemetry_dir / "deployments.jsonl").open("a") as fh:
-            fh.write(json.dumps({"ts": datetime.now(UTC).isoformat(), "service": name,
-                                 "commit": commit, "initial": initial}) + "\n")
+            fh.write(
+                json.dumps(
+                    {
+                        "ts": datetime.now(UTC).isoformat(),
+                        "service": name,
+                        "commit": commit,
+                        "initial": initial,
+                    }
+                )
+                + "\n"
+            )
 
     def _kill(self, name: str) -> None:
         proc = self._procs.pop(name, None)
@@ -154,11 +180,16 @@ async def generate_load(base_url: str, seconds: float, rps: float, seed: int | N
                 if rng.random() < 0.55:
                     resp = await client.get("/api/products")
                 else:
-                    items = [{"sku": rng.choice(SKUS), "qty": rng.randint(1, 3)} for _ in range(rng.randint(1, 2))]
+                    items = [
+                        {"sku": rng.choice(SKUS), "qty": rng.randint(1, 3)} for _ in range(rng.randint(1, 2))
+                    ]
                     resp = await client.post(
                         "/api/checkout",
-                        json={"customer_id": rng.randint(1, 5000), "currency": rng.choice(["USD", "EUR", "INR"]),
-                              "items": items},
+                        json={
+                            "customer_id": rng.randint(1, 5000),
+                            "currency": rng.choice(["USD", "EUR", "INR"]),
+                            "items": items,
+                        },
                     )
                 ok = resp.status_code < 500
             except httpx.HTTPError:

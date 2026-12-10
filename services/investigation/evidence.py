@@ -44,8 +44,9 @@ class ValidationResult:
     errors: list[str]
 
 
-def validate_report(report: RootCauseReport, ledger: EvidenceLedger, session: Session,
-                    incident_id: int) -> ValidationResult:
+def validate_report(
+    report: RootCauseReport, ledger: EvidenceLedger, session: Session, incident_id: int
+) -> ValidationResult:
     errors: list[str] = []
     if report.incident_id != incident_id:
         errors.append(f"incident_id must be {incident_id}")

@@ -16,8 +16,12 @@ def build_app(telemetry: bool | None = None, transports: dict | None = None):
     app = create_app("gateway", telemetry=telemetry)
     cfg = service_config("gateway")
     transports = transports or {}
-    catalog = ServiceClient("gateway", "catalog", service_url("catalog"), cfg["timeout_s"], transports.get("catalog"))
-    orders = ServiceClient("gateway", "orders", service_url("orders"), cfg["timeout_s"], transports.get("orders"))
+    catalog = ServiceClient(
+        "gateway", "catalog", service_url("catalog"), cfg["timeout_s"], transports.get("catalog")
+    )
+    orders = ServiceClient(
+        "gateway", "orders", service_url("orders"), cfg["timeout_s"], transports.get("orders")
+    )
 
     @app.get("/api/products")
     async def products() -> dict:

@@ -46,8 +46,9 @@ def now() -> datetime:
     return datetime.now(UTC)
 
 
-def backoff_seconds(attempt: int, base: float = BACKOFF_BASE_S, cap: float = BACKOFF_CAP_S,
-                    rng: random.Random | None = None) -> float:
+def backoff_seconds(
+    attempt: int, base: float = BACKOFF_BASE_S, cap: float = BACKOFF_CAP_S, rng: random.Random | None = None
+) -> float:
     """Full-jitter exponential backoff: uniform(0, min(cap, base * 2^(attempt-1)))."""
     ceiling = min(cap, base * (2 ** max(0, attempt - 1)))
     return (rng or random).uniform(ceiling / 2, ceiling)  # at least half the ceiling: avoids hot retry loops
@@ -59,26 +60,45 @@ class Enqueued:
     created: bool
 
 
-def enqueue(session: Session, kind: str, payload: dict[str, Any], *, idempotency_key: str | None = None,
-            max_attempts: int = 3, priority: int = 0, requested_by_user_id: int | None = None,
-            delay_s: float = 0.0) -> Enqueued:
+def enqueue(
+    session: Session,
+    kind: str,
+    payload: dict[str, Any],
+    *,
+    idempotency_key: str | None = None,
+    max_attempts: int = 3,
+    priority: int = 0,
+    requested_by_user_id: int | None = None,
+    delay_s: float = 0.0,
+) -> Enqueued:
     """Insert a job in the caller's transaction. If an *active* job with the same key exists, return
     it instead (``created=False``). The caller commits."""
     if idempotency_key:
-        existing = session.scalar(select(Job).where(Job.idempotency_key == idempotency_key,
-                                                    Job.status.in_(ACTIVE_JOB_STATES)))
+        existing = session.scalar(
+            select(Job).where(Job.idempotency_key == idempotency_key, Job.status.in_(ACTIVE_JOB_STATES))
+        )
         if existing is not None:
             return Enqueued(existing, False)
-    job = Job(kind=kind, payload=payload, idempotency_key=idempotency_key, max_attempts=max_attempts,
-              priority=priority, requested_by_user_id=requested_by_user_id, status="queued", attempts=0,
-              run_after=now() + timedelta(seconds=delay_s), error_history=[])
+    job = Job(
+        kind=kind,
+        payload=payload,
+        idempotency_key=idempotency_key,
+        max_attempts=max_attempts,
+        priority=priority,
+        requested_by_user_id=requested_by_user_id,
+        status="queued",
+        attempts=0,
+        run_after=now() + timedelta(seconds=delay_s),
+        error_history=[],
+    )
     try:
         with session.begin_nested():  # SAVEPOINT: a concurrent duplicate only rolls back this insert
             session.add(job)
             session.flush()
     except IntegrityError:
-        existing = session.scalar(select(Job).where(Job.idempotency_key == idempotency_key,
-                                                    Job.status.in_(ACTIVE_JOB_STATES)))
+        existing = session.scalar(
+            select(Job).where(Job.idempotency_key == idempotency_key, Job.status.in_(ACTIVE_JOB_STATES))
+        )
         if existing is None:  # pragma: no cover - the other job finished between insert and select
             raise
         return Enqueued(existing, False)
@@ -87,8 +107,12 @@ def enqueue(session: Session, kind: str, payload: dict[str, Any], *, idempotency
 
 def claim(session: Session, worker_id: str, lease_s: float, kinds: list[str] | None = None) -> Job | None:
     """Atomically claim the next runnable job (commits). Returns None if nothing is runnable."""
-    q = (select(Job.id).where(Job.status.in_(CLAIMABLE), Job.run_after <= now())
-         .order_by(Job.priority.desc(), Job.run_after, Job.id).limit(1))
+    q = (
+        select(Job.id)
+        .where(Job.status.in_(CLAIMABLE), Job.run_after <= now())
+        .order_by(Job.priority.desc(), Job.run_after, Job.id)
+        .limit(1)
+    )
     if kinds:
         q = q.where(Job.kind.in_(kinds))
     pg = session.get_bind().dialect.name == "postgresql"
@@ -99,10 +123,17 @@ def claim(session: Session, worker_id: str, lease_s: float, kinds: list[str] | N
             return None
         t = now()
         res = session.execute(
-            update(Job).where(Job.id == job_id, Job.status.in_(CLAIMABLE))
-            .values(status="running", attempts=Job.attempts + 1, lease_owner=worker_id,
-                    lease_expires_at=t + timedelta(seconds=lease_s), started_at=func.coalesce(Job.started_at, t))
-            .execution_options(synchronize_session=False))
+            update(Job)
+            .where(Job.id == job_id, Job.status.in_(CLAIMABLE))
+            .values(
+                status="running",
+                attempts=Job.attempts + 1,
+                lease_owner=worker_id,
+                lease_expires_at=t + timedelta(seconds=lease_s),
+                started_at=func.coalesce(Job.started_at, t),
+            )
+            .execution_options(synchronize_session=False)
+        )
         session.commit()
         if getattr(res, "rowcount", 0) == 1:
             return session.get(Job, job_id, populate_existing=True)
@@ -111,19 +142,31 @@ def claim(session: Session, worker_id: str, lease_s: float, kinds: list[str] | N
 
 
 def heartbeat(session: Session, job_id: int, worker_id: str, lease_s: float) -> bool:
-    res = session.execute(update(Job).where(Job.id == job_id, Job.lease_owner == worker_id, Job.status == "running")
-                          .values(lease_expires_at=now() + timedelta(seconds=lease_s))
-                          .execution_options(synchronize_session=False))
+    res = session.execute(
+        update(Job)
+        .where(Job.id == job_id, Job.lease_owner == worker_id, Job.status == "running")
+        .values(lease_expires_at=now() + timedelta(seconds=lease_s))
+        .execution_options(synchronize_session=False)
+    )
     session.commit()
     return getattr(res, "rowcount", 0) == 1
 
 
 def complete(session: Session, job_id: int, worker_id: str, result: dict[str, Any] | None = None) -> bool:
     """Mark done. Returns False if the lease was lost (another worker owns the job now)."""
-    res = session.execute(update(Job).where(Job.id == job_id, Job.lease_owner == worker_id, Job.status == "running")
-                          .values(status="completed", finished_at=now(), lease_owner=None, lease_expires_at=None,
-                                  result=result or {}, last_error=None)
-                          .execution_options(synchronize_session=False))
+    res = session.execute(
+        update(Job)
+        .where(Job.id == job_id, Job.lease_owner == worker_id, Job.status == "running")
+        .values(
+            status="completed",
+            finished_at=now(),
+            lease_owner=None,
+            lease_expires_at=None,
+            result=result or {},
+            last_error=None,
+        )
+        .execution_options(synchronize_session=False)
+    )
     session.commit()
     return getattr(res, "rowcount", 0) == 1
 
@@ -141,8 +184,10 @@ def fail(session: Session, job_id: int, worker_id: str, error: str, *, retryable
 
 def _record_failure(job: Job, error: str, worker: str | None, retryable: bool) -> None:
     t = now()
-    job.error_history = [*(job.error_history or []),
-                         {"attempt": job.attempts, "at": t.isoformat(), "worker": worker, "error": error[:2000]}][-20:]
+    job.error_history = [
+        *(job.error_history or []),
+        {"attempt": job.attempts, "at": t.isoformat(), "worker": worker, "error": error[:2000]},
+    ][-20:]
     job.last_error = error[:4000]
     job.lease_owner, job.lease_expires_at = None, None
     if retryable and job.attempts < job.max_attempts:
@@ -154,7 +199,7 @@ def _record_failure(job: Job, error: str, worker: str | None, retryable: bool) -
 
 def reap_expired(session: Session, limit: int = 100) -> list[tuple[int, str]]:
     """Return jobs whose lease expired (crashed / partitioned worker) to retrying or failed. Commits."""
-    q = (select(Job).where(Job.status == "running", Job.lease_expires_at < now()).order_by(Job.id).limit(limit))
+    q = select(Job).where(Job.status == "running", Job.lease_expires_at < now()).order_by(Job.id).limit(limit)
     if session.get_bind().dialect.name == "postgresql":
         q = q.with_for_update(skip_locked=True)
     out = []
@@ -166,9 +211,12 @@ def reap_expired(session: Session, limit: int = 100) -> list[tuple[int, str]]:
 
 
 def cancel(session: Session, job_id: int) -> bool:
-    res = session.execute(update(Job).where(Job.id == job_id, Job.status.in_(CLAIMABLE))
-                          .values(status="cancelled", finished_at=now())
-                          .execution_options(synchronize_session=False))
+    res = session.execute(
+        update(Job)
+        .where(Job.id == job_id, Job.status.in_(CLAIMABLE))
+        .values(status="cancelled", finished_at=now())
+        .execution_options(synchronize_session=False)
+    )
     session.commit()
     return getattr(res, "rowcount", 0) == 1
 

@@ -99,8 +99,9 @@ def describe_interpreter(path: str | Path) -> Interpreter:
         raise SandboxEnvironmentError(f"sandbox interpreter {p} does not exist or is not executable")
     code = "import json,sys;print(json.dumps([sys.version.split()[0],sys.prefix,sys.base_prefix,sys.exec_prefix]))"
     try:
-        r = subprocess.run([str(p), *PY_FLAGS, "-c", code], capture_output=True, text=True, timeout=30,
-                           env=SAFE_ENV)
+        r = subprocess.run(
+            [str(p), *PY_FLAGS, "-c", code], capture_output=True, text=True, timeout=30, env=SAFE_ENV
+        )
         version, *prefixes = json.loads(r.stdout)
     except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError, ValueError) as exc:
         raise SandboxEnvironmentError(f"cannot run sandbox interpreter {p}: {exc}") from exc
@@ -142,7 +143,9 @@ class SandboxBackend(ABC):
         if _stat.S_ISLNK(st.st_mode) or not _stat.S_ISDIR(st.st_mode):
             raise SandboxEnvironmentError(f"sandbox root {self.root} is not a real directory")
         if st.st_uid != os.geteuid():
-            raise SandboxEnvironmentError(f"sandbox root {self.root} is owned by uid {st.st_uid}, not {os.geteuid()}")
+            raise SandboxEnvironmentError(
+                f"sandbox root {self.root} is owned by uid {st.st_uid}, not {os.geteuid()}"
+            )
         if st.st_mode & 0o022:
             os.chmod(self.root, 0o711)  # nosec B103 - traverse-only: tightens a group/world-writable root
 
@@ -168,8 +171,10 @@ class SandboxBackend(ABC):
             self.release(ws)
         line = next((ln for ln in r.output.splitlines() if ln.startswith("RCP_PROBE=")), None)
         if line is None:
-            raise SandboxEnvironmentError(f"{self.name}: interpreter {self.python} did not run inside the sandbox "
-                                          f"(exit {r.returncode}): {r.output[-500:]}")
+            raise SandboxEnvironmentError(
+                f"{self.name}: interpreter {self.python} did not run inside the sandbox "
+                f"(exit {r.returncode}): {r.output[-500:]}"
+            )
         probe = json.loads(line.removeprefix("RCP_PROBE="))
         problems = []
         if probe["executable"] != self.python:
@@ -203,11 +208,18 @@ def _limits(settings: Settings):
     return apply
 
 
-def _run(cmd: list[str], timeout: int, preexec, cwd: Path | None = None,
-         env: dict[str, str] | None = None) -> ExecResult:
+def _run(
+    cmd: list[str], timeout: int, preexec, cwd: Path | None = None, env: dict[str, str] | None = None
+) -> ExecResult:
     started = time.monotonic()
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, preexec_fn=preexec,
-                            cwd=cwd, env=env or SAFE_ENV)
+    proc = subprocess.Popen(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        preexec_fn=preexec,
+        cwd=cwd,
+        env=env or SAFE_ENV,
+    )
     try:
         out, _ = proc.communicate(timeout=timeout)
         timed_out = False
@@ -215,8 +227,12 @@ def _run(cmd: list[str], timeout: int, preexec, cwd: Path | None = None,
         os.killpg(proc.pid, signal.SIGKILL)
         out, _ = proc.communicate()
         timed_out = True
-    return ExecResult(proc.returncode if not timed_out else -9, out.decode(errors="replace")[-200_000:],
-                      round(time.monotonic() - started, 2), timed_out)
+    return ExecResult(
+        proc.returncode if not timed_out else -9,
+        out.decode(errors="replace")[-200_000:],
+        round(time.monotonic() - started, 2),
+        timed_out,
+    )
 
 
 def _configured_interpreter(settings: Settings) -> Interpreter:
@@ -282,8 +298,12 @@ class NamespaceSandbox(SandboxBackend):
         steps += [f"mount -t tmpfs -o size=16m,mode=755 tmpfs {_q(d)}" for d in hidden if Path(d).is_dir()]
         for i, target in enumerate(expose):  # put each prefix back at its original path
             src = str(stage / str(i))
-            steps += [f"mkdir -p {_q(target)}", f"mount --bind {_q(src)} {_q(target)}",
-                      f"mount -o remount,bind,ro {_q(target)}", f"umount {_q(src)}"]
+            steps += [
+                f"mkdir -p {_q(target)}",
+                f"mount --bind {_q(src)} {_q(target)}",
+                f"mount -o remount,bind,ro {_q(target)}",
+                f"umount {_q(src)}",
+            ]
         return " && ".join(steps), expose
 
     def run(self, workdir: Path, cmd: list[str], timeout: int | None = None) -> ExecResult:
@@ -300,23 +320,44 @@ class NamespaceSandbox(SandboxBackend):
             mounts, expose = self._mount_script(stage)
             for i in range(len(expose)):
                 (stage / str(i)).mkdir()
-            env_vars = {**SAFE_ENV, "PATH": f"{Path(self.python).parent}:{SAFE_ENV['PATH']}", "HOME": str(workdir),
-                        "TMPDIR": str(workdir / ".tmp"), "SHOPAPP_STATE_DIR": str(workdir / ".state")}
+            env_vars = {
+                **SAFE_ENV,
+                "PATH": f"{Path(self.python).parent}:{SAFE_ENV['PATH']}",
+                "HOME": str(workdir),
+                "TMPDIR": str(workdir / ".tmp"),
+                "SHOPAPP_STATE_DIR": str(workdir / ".state"),
+            }
             env = " ".join(f"{k}={_q(v)}" for k, v in env_vars.items())
             inner = " ".join(_q(c) for c in cmd)
             if self.rootless:
                 # inner user namespace: unprivileged uid, mounts from the outer namespace are locked
-                drop = (f"exec unshare --user --mount --map-user={NOBODY} --map-group={NOBODY} "
-                        f"setpriv --no-new-privs env -i {env} {inner}")
-                outer = ["unshare", "--user", "--map-root-user", "--net", "--pid", "--mount", "--fork",
-                         "--mount-proc", "--kill-child"]
+                drop = (
+                    f"exec unshare --user --mount --map-user={NOBODY} --map-group={NOBODY} "
+                    f"setpriv --no-new-privs env -i {env} {inner}"
+                )
+                outer = [
+                    "unshare",
+                    "--user",
+                    "--map-root-user",
+                    "--net",
+                    "--pid",
+                    "--mount",
+                    "--fork",
+                    "--mount-proc",
+                    "--kill-child",
+                ]
             else:
-                drop = (f"exec setpriv --reuid={NOBODY} --regid={NOBODY} --clear-groups --no-new-privs "
-                        f"env -i {env} {inner}")
+                drop = (
+                    f"exec setpriv --reuid={NOBODY} --regid={NOBODY} --clear-groups --no-new-privs "
+                    f"env -i {env} {inner}"
+                )
                 outer = ["unshare", "--net", "--pid", "--mount", "--fork", "--mount-proc", "--kill-child"]
             script = f"{mounts} && cd {_q(str(workdir))} && {drop}"
-            return _run([*outer, "sh", "-c", script], timeout or self.settings.sandbox_timeout_seconds,
-                        _limits(self.settings))
+            return _run(
+                [*outer, "sh", "-c", script],
+                timeout or self.settings.sandbox_timeout_seconds,
+                _limits(self.settings),
+            )
         finally:
             shutil.rmtree(stage, ignore_errors=True)
 
@@ -343,12 +384,36 @@ class DockerSandbox(SandboxBackend):
                     os.lchown(os.path.join(root, name), NOBODY, NOBODY)
         else:  # cannot chown: the random, unlisted workspace name inside the 0711 root is the protection
             os.chmod(workdir, 0o777)  # nosec B103 - per-run directory, parent is traverse-only
-        full = ["docker", "run", "--rm", "--network", "none", "--read-only", "--cap-drop", "ALL",
-                "--security-opt", "no-new-privileges", "--pids-limit", "256", "--cpus", "1",
-                "--memory", f"{self.settings.sandbox_memory_mb}m", "--user", f"{NOBODY}:{NOBODY}",
-                "--tmpfs", "/tmp:rw,size=256m",  # nosec B108 - private tmpfs inside the container "-e", "HOME=/work", "-e", "SHOPAPP_TELEMETRY=0",
-                "-e", "SHOPAPP_STATE_DIR=/work/.state", "-v", f"{workdir}:/work:rw", "-w", "/work",
-                self.settings.sandbox_docker_image, *cmd]
+        full = [
+            "docker",
+            "run",
+            "--rm",
+            "--network",
+            "none",
+            "--read-only",
+            "--cap-drop",
+            "ALL",
+            "--security-opt",
+            "no-new-privileges",
+            "--pids-limit",
+            "256",
+            "--cpus",
+            "1",
+            "--memory",
+            f"{self.settings.sandbox_memory_mb}m",
+            "--user",
+            f"{NOBODY}:{NOBODY}",
+            "--tmpfs",
+            "/tmp:rw,size=256m",  # nosec B108 - private tmpfs inside the container "-e", "HOME=/work", "-e", "SHOPAPP_TELEMETRY=0",
+            "-e",
+            "SHOPAPP_STATE_DIR=/work/.state",
+            "-v",
+            f"{workdir}:/work:rw",
+            "-w",
+            "/work",
+            self.settings.sandbox_docker_image,
+            *cmd,
+        ]
         return _run(full, timeout or self.settings.sandbox_timeout_seconds, os.setsid)
 
 
@@ -372,8 +437,13 @@ class WeakSubprocessSandbox(SandboxBackend):
 
     def run(self, workdir: Path, cmd: list[str], timeout: int | None = None) -> ExecResult:
         env = {**SAFE_ENV, "PATH": f"{Path(self.python).parent}:{SAFE_ENV['PATH']}"}
-        return _run(cmd, timeout or self.settings.sandbox_timeout_seconds, _limits(self.settings), cwd=workdir,
-                    env=env)
+        return _run(
+            cmd,
+            timeout or self.settings.sandbox_timeout_seconds,
+            _limits(self.settings),
+            cwd=workdir,
+            env=env,
+        )
 
 
 def select_backend(settings: Settings | None = None) -> SandboxBackend:

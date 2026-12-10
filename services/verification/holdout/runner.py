@@ -35,7 +35,10 @@ for name, fn in namespace["CHECKS"].items():
     except AssertionError as exc:
         results[name] = {"status": "failed", "detail": str(exc)[:500]}
     except Exception as exc:  # noqa: BLE001
-        results[name] = {"status": "error", "detail": f"{type(exc).__name__}: {exc}"[:500],
-                         "trace": traceback.format_exc(limit=4)[-1500:]}
+        results[name] = {
+            "status": "error",
+            "detail": f"{type(exc).__name__}: {exc}"[:500],
+            "trace": traceback.format_exc(limit=4)[-1500:],
+        }
     results[name]["seconds"] = round(time.monotonic() - t0, 3)
 print("RCP_HOLDOUT=" + json.dumps(results))
