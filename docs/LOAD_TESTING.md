@@ -59,6 +59,34 @@ than ORM objects: **218 ms → 13.6 ms**. Re-running the 200-service round: sust
 p95 37 s to 30 req/s at p95 40 ms, and DB-pressure p95 from 22 s to 225 ms. The 10/50-service rows were measured
 before the fix (it matters little at those sizes).
 
+## Re-run after the correctness/scalability fixes (2026-12-11)
+
+Same script, `--services 200`, same kind of machine (2 vCPU, 8 GB), fresh database for each run. "Before" is commit
+`40b06b8` (API unchanged since `2e662d4`); "after" is the commit that split the API into routers. Raw data:
+`loadtest/results/results_200_before_phase2.json` and `results_200_after_phase2.json`. **One run each**, so
+differences of a few tens of percent in tail latency are within run-to-run noise; only the `detect()` change is
+clearly outside it. Neither run had calibrated detector artifacts (`make experiments` was not run), identically.
+
+| 200 services | before | after |
+|---|---|---|
+| `detect()` wall time | 2.00 s | **0.91 s** |
+| API normal 10 req/s, p50 / p95 / p99 | 13 / 43 / 107 ms | 15 / 43 / 124 ms |
+| API sustained 30 req/s, p50 / p95 / p99 | 15 / 49 / 134 ms | 15 / 42 / 124 ms |
+| API burst (64 clients): throughput, p50 / p95 / p99 | 70 rps, 845 / 1571 / 2115 ms | 80 rps, 669 / 1651 / 2325 ms |
+| API under DB pressure, p50 / p95 / p99 | 100 / 343 / 1010 ms | 86 / 294 / 756 ms |
+| Errors | 0 | 0 |
+
+What this does and does not show:
+
+* `detect()` halves because localization now reads a bounded window (20 windows of history) instead of every window,
+  and the series are loaded as columns, not ORM objects.
+* The load test's dataset has **two incidents and a handful of investigations**, so the bounded `/api/overview`,
+  keyset pagination and the deployments lower bound cannot show their benefit here: their cost was proportional to
+  history the test does not create. They are covered by tests that count the rows materialised
+  (`tests/integration/test_bounded_queries.py`), not by this benchmark. A load test with months of history would be
+  needed to measure them; it was not run.
+* Burst p95/p99 moved in opposite directions to throughput and p50; with one run each I do not read anything into it.
+
 ## Interpretation and limits
 
 * **Capacity on this machine:** ≈ 85 req/s closed-loop at 50–200 services (146 at 10), CPU-bound (system CPU
