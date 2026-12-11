@@ -1,5 +1,17 @@
-"""Human approval gate. Approval never touches the production branch or working tree: it
-commits the verified patch onto a new ``staging/*`` branch via a temporary git worktree."""
+"""Human approval gate. Approval never touches the production branch or working tree: the verified
+patch is committed onto a new ``staging/*`` branch via a temporary git worktree.
+
+Atomicity (outbox pattern)
+--------------------------
+A git branch and a database row cannot be written in one transaction. The old code created the branch
+and then committed the approval, so a failed commit left a branch that no approval stands behind.
+
+Now ``decide()`` writes only to the database, in one transaction: the decision, the audit event and a
+``promote_patch`` job (the jobs table is the outbox). The worker then runs ``promote()``, which is
+idempotent: the branch name is deterministic, and an existing branch is reused if its commit carries
+this patch's ``Patch-Id`` trailer and sits on the patch's base commit. A crash after the branch was
+created but before ``record_promotion`` committed is therefore repaired by the job's retry.
+"""
 
 from __future__ import annotations
 
@@ -28,8 +40,32 @@ def _git(repo: Path, *args: str, input_: str | None = None) -> str:
     return r.stdout
 
 
+def branch_name(patch: Patch) -> str:
+    return f"staging/incident-{patch.incident_id}-patch-{patch.id}"
+
+
+def _existing_promotion(repo: Path, patch: Patch, branch: str) -> bool:
+    """True if ``branch`` already holds this patch's promotion commit; ApprovalError if it holds anything
+    else (never overwrite a branch someone else made)."""
+    r = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"],
+        capture_output=True,
+        text=True,
+    )
+    if r.returncode != 0:
+        return False
+    body = _git(repo, "log", "-1", "--format=%B", branch)
+    parent = _git(repo, "rev-parse", f"{branch}^").strip()
+    if f"Patch-Id: {patch.id}" in body and parent == patch.base_commit:
+        return True
+    raise ApprovalError(f"branch {branch} exists and is not this patch's promotion")
+
+
 def promote_to_staging(repo: Path, patch: Patch, reviewer: str) -> str:
-    branch = f"staging/incident-{patch.incident_id}-patch-{patch.id}"
+    """Create (or find) the staging branch for an approved patch. Idempotent."""
+    branch = branch_name(patch)
+    if _existing_promotion(repo, patch, branch):
+        return branch
     tmp = Path(tempfile.mkdtemp(prefix="rcp-stage-"))
     wt = tmp / "wt"
     try:
@@ -50,7 +86,8 @@ def promote_to_staging(repo: Path, patch: Patch, reviewer: str) -> str:
             "-q",
             "-m",
             f"fix: automated remediation for incident {patch.incident_id} (patch {patch.id})\n\n"
-            f"{patch.rationale}\n\nVerified-in-sandbox: yes\nApproved-by: {reviewer} (authenticated)",
+            f"{patch.rationale}\n\nVerified-in-sandbox: yes\nApproved-by: {reviewer} (authenticated)\n"
+            f"Patch-Id: {patch.id}",
         )
         return branch
     except ApprovalError:
@@ -61,6 +98,29 @@ def promote_to_staging(repo: Path, patch: Patch, reviewer: str) -> str:
             ["git", "-C", str(repo), "worktree", "remove", "--force", str(wt)], capture_output=True
         )
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def record_promotion(session: Session, patch: Patch, branch: str) -> None:
+    patch.staging_branch = branch
+    audit(session, None, "patch.promoted", "patch", patch.id, {"staging_branch": branch})
+    session.commit()
+
+
+def promote(session: Session, repo: Path, patch_id: int) -> str:
+    """Body of the ``promote_patch`` job."""
+    patch = session.scalar(select(Patch).where(Patch.id == patch_id).with_for_update())
+    if patch is None or patch.status != "approved":
+        raise ApprovalError(f"patch {patch_id} is not approved")
+    if patch.staging_branch:
+        return patch.staging_branch
+    approval = session.scalar(
+        select(Approval)
+        .where(Approval.patch_id == patch_id, Approval.decision == "approved")
+        .order_by(Approval.id.desc())
+    )
+    branch = promote_to_staging(repo, patch, approval.reviewer if approval else "unknown")
+    record_promotion(session, patch, branch)
+    return branch
 
 
 class ApprovalForbidden(ApprovalError):
@@ -84,7 +144,12 @@ def decide(
     if patch.status in ("approved", "declined"):
         raise ApprovalError(f"patch already {patch.status}")
     if decision == "approved":
-        patch.staging_branch = promote_to_staging(repo, patch, reviewer.username)
+        from rcp import jobs
+
+        # outbox: the branch is created by an idempotent job enqueued in *this* transaction
+        jobs.enqueue(
+            session, "promote_patch", {"patch_id": patch.id}, idempotency_key=f"promote:patch:{patch.id}"
+        )
         inc = session.get(Incident, patch.incident_id)
         if inc is not None:
             inc.status = "resolved"
@@ -107,7 +172,6 @@ def decide(
         patch.id,
         {
             "incident_id": patch.incident_id,
-            "staging_branch": patch.staging_branch,
             "comment": comment,
             "diff_sha256": hashlib.sha256(patch.diff.encode()).hexdigest(),
         },

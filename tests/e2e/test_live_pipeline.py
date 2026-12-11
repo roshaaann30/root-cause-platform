@@ -44,7 +44,9 @@ def test_bad_deploy_is_detected_diagnosed_fixed_and_staged(monkeypatch, tmp_path
             db, "e2e-reviewer", secrets.token_urlsafe(18), "reviewer"
         )
         decide(db, s.target_repo, patch.id, "approved", reviewer, None)
-        branch = patch.staging_branch
+        from services.verification.approval import promote
+
+        branch = promote(db, s.target_repo, patch.id)  # what the promote_patch job does
 
     # approval created a staging branch; production HEAD and working tree are untouched
     after = subprocess.run(

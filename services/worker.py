@@ -126,6 +126,19 @@ def handle_verification(job: Job) -> dict[str, Any]:
         return {"patch_id": patch_id, "status": v.status}
 
 
+def handle_promote_patch(job: Job) -> dict[str, Any]:
+    """Create the staging branch of an approved patch (outbox consumer; idempotent)."""
+    from services.verification import approval
+
+    patch_id = int(job.payload["patch_id"])
+    with SessionLocal() as s:
+        try:
+            branch = approval.promote(s, get_settings().target_repo, patch_id)
+        except approval.ApprovalError as exc:
+            raise PermanentJobError(str(exc)) from exc
+    return {"patch_id": patch_id, "staging_branch": branch}
+
+
 def handle_sleep(job: Job) -> dict[str, Any]:
     p = job.payload
     seconds = (
@@ -142,6 +155,7 @@ def handle_sleep(job: Job) -> dict[str, Any]:
 HANDLERS: dict[str, Handler] = {
     "investigation": handle_investigation,
     "verification": handle_verification,
+    "promote_patch": handle_promote_patch,
     "diagnostic.sleep": handle_sleep,
 }
 

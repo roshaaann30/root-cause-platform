@@ -144,7 +144,8 @@ def test_approval_records_authenticated_identity_and_audit_event(client, auth, u
         f"/api/patches/{verified_patch}/approve", json={"comment": "lgtm"}, headers=auth["reviewer"]
     )
     assert r.status_code == 200, r.text
-    assert r.json()["status"] == "approved" and r.json()["staging_branch"].startswith("staging/")
+    assert r.json()["status"] == "approved"
+    assert r.json()["staging_branch"] is None  # created by the promote_patch job (outbox), not inline
     db.expire_all()
     a = db.scalar(select(Approval).where(Approval.patch_id == verified_patch))
     reviewer = db.scalar(select(User).where(User.username == users["reviewer"][0]))

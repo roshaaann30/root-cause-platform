@@ -143,6 +143,7 @@ export function ReviewPanel({ patch, onDone }: { patch: Patch; onDone: () => voi
           <p><span className="font-medium">{decided.reviewer}</span> {decided.decision} this patch on {dateTime(decided.created_at)}.</p>
           {decided.comment && <p className="mt-1 text-ink-2">"{decided.comment}"</p>}
           {patch.staging_branch && <p className="mt-2 text-[13px]">Committed to staging branch <span className="font-mono">{patch.staging_branch}</span>. Production is unchanged.</p>}
+          {patch.status === "approved" && !patch.staging_branch && <p className="mt-2 text-[13px]">Approved. The staging branch is being created by a background job; production is unchanged.</p>}
         </div>
       ) : (
         <form onSubmit={onSubmit} className="space-y-3">

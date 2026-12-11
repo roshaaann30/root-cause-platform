@@ -10,8 +10,6 @@ from sqlalchemy import select
 
 from rcp.models import Approval, Incident, Investigation, Job, Patch
 
-pytestmark = pytest.mark.xfail(strict=True, reason="approval creates the git branch before the DB commit")
-
 
 def _branches(repo) -> list[str]:
     out = subprocess.run(
