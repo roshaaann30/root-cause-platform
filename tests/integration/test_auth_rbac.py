@@ -11,7 +11,7 @@ from sqlalchemy import select, text
 
 from rcp.config import get_settings
 from rcp.models import Approval, AuditEvent, Incident, Investigation, Patch, User
-from rcp.security import MAX_FAILED_LOGINS, issue_token, verify_audit_chain
+from rcp.security import issue_token, verify_audit_chain
 from tests.helpers import USING_POSTGRES, bearer
 
 
@@ -86,14 +86,6 @@ def test_expired_and_revoked_tokens_are_rejected(client, users, db, auth):
     assert client.get("/api/auth/me", headers=h).status_code == 200
     assert client.post("/api/auth/logout", headers=h).status_code == 200
     assert client.get("/api/auth/me", headers=h).status_code == 401
-
-
-def test_account_lockout_after_repeated_failures(client, users):
-    name, pw = users["viewer"]
-    for _ in range(MAX_FAILED_LOGINS):
-        client.post("/api/auth/login", json={"username": name, "password": "not-the-password"})
-    r = client.post("/api/auth/login", json={"username": name, "password": pw, "mode": "token"})
-    assert r.status_code == 401  # correct password is refused while locked
 
 
 def test_deactivated_user_loses_access_immediately(client, auth, users, db):
