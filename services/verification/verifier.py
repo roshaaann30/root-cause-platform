@@ -40,7 +40,7 @@ from typing import Any
 from services.verification import oracle
 from services.verification.sandbox import SandboxBackend, SandboxEnvironmentError
 
-SUITES = {"unit": "tests/unit", "integration": "tests/integration"}
+SUITES = {"unit": "tests/unit", "integration": "tests/integration", "regression": "tests/regression"}
 PROTECTED = re.compile(
     r"^(tests/|.*conftest\.py$|pytest\.ini$|setup\.cfg$|pyproject\.toml$|tox\.ini$|\.github/"
     r"|.*sitecustomize\.py$|.*usercustomize\.py$|.*\.pth$|.*__main__\.py$)"
@@ -170,8 +170,16 @@ class Trees:
     so whatever one run writes (it cannot write to the tree, which is mounted read-only, but defence in
     depth) is never seen by the next step."""
 
-    def __init__(self, backend: SandboxBackend, repo: Path, commit: str, diff: str | None) -> None:
+    def __init__(
+        self,
+        backend: SandboxBackend,
+        repo: Path,
+        commit: str,
+        diff: str | None,
+        extra_files: dict[str, str] | None = None,
+    ) -> None:
         self.backend, self.repo, self.commit, self.diff = backend, repo, commit, diff
+        self.extra_files = extra_files or {}
         self._made: list[Path] = []
 
     def fresh(self) -> Path:
@@ -182,6 +190,12 @@ class Trees:
             ok, err = apply_patch(ws, self.diff)
             if not ok:
                 raise PatchDoesNotApply(err)
+        for rel, text in self.extra_files.items():  # trusted, platform-written tests (never from the patch)
+            target = ws / rel
+            if ".." in Path(rel).parts or not rel.startswith("tests/regression/"):
+                raise ValueError(f"extra file outside tests/regression: {rel}")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text)
         return ws
 
     def release(self) -> None:
@@ -271,8 +285,16 @@ def _summ(results: dict[str, SuiteResult]) -> dict[str, Any]:
 
 
 def verify(
-    repo: Path, base_commit: str, diff: str, backend: SandboxBackend, *, hidden_checks: bool = True
+    repo: Path,
+    base_commit: str,
+    diff: str,
+    backend: SandboxBackend,
+    *,
+    hidden_checks: bool = True,
+    regression_tests: dict[str, str] | None = None,
 ) -> Verification:
+    """``regression_tests``: platform-synthesized tests (path under tests/regression -> source), added to
+    both the baseline and the patched trees. They are trusted inputs, never part of the patch."""
     started = time.monotonic()
     problems = policy_violations(diff)
     if problems:
@@ -283,7 +305,8 @@ def verify(
         return Verification(
             "error", f"sandbox environment invalid: {exc}", backend.name, {}, {}, str(exc), 0.0
         )
-    base, cand = Trees(backend, repo, base_commit, None), Trees(backend, repo, base_commit, diff)
+    base = Trees(backend, repo, base_commit, None, regression_tests)
+    cand = Trees(backend, repo, base_commit, diff, regression_tests)
     try:
         try:
             inputs = read_trusted_inputs(base, cand)
