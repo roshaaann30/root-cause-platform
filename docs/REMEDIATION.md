@@ -49,5 +49,8 @@ platform never sees) confirms the fault is gone and the SEC-88 cap is still ther
   fail on the faulty commit and was discarded. The configuration faults produced no 500 at the root service
   (timeouts and pool exhaustion surface as upstream errors). Where no test exists, the search relies on the
   existing suite and the oracle.
+* Detection in this run used smoke-test detector thresholds (`make models-quick` artifacts were present). The
+  comparison does not depend on them: the root service comes from ground truth and detection only supplies the
+  incident's time window for the trace. Every incident was detected.
 * Four incidents per scenario differ only in traffic seed and intensity; the faulty code is the same, so the
   effective sample is five faults, not twenty.
