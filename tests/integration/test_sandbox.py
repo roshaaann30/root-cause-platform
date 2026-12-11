@@ -201,3 +201,36 @@ def test_rootless_mode_as_unprivileged_user(tmp_path):
     assert "NET blocked" in out["output"]
     assert "UMOUNT 0" not in out["output"]  # masks are locked: the payload cannot reveal /home
     assert "UID 65534" in out["output"]
+
+
+def test_workspace_is_read_only_except_scratch_dirs(backend):
+    """Code under test cannot rewrite itself or the tests for a later step to see."""
+    ws = backend.workspace()
+    try:
+        (ws / "app.py").write_text("x = 1\n")
+        code = (
+            "import os\n"
+            "for p in ('app.py', 'new.py', '.reports/r.xml', '.tmp/t', '.state/s', '.ipc/i'):\n"
+            "    try:\n        open(p, 'a').close(); print('W', p)\n"
+            "    except OSError: print('RO', p)\n"
+        )
+        r = backend.run(ws, backend.python_cmd("-c", code), timeout=30)
+    finally:
+        backend.release(ws)
+    assert "RO app.py" in r.output and "RO new.py" in r.output, r.output
+    for p in (".reports/r.xml", ".tmp/t", ".state/s", ".ipc/i"):
+        assert f"W {p}" in r.output, r.output
+
+
+def test_weak_backend_can_never_pass_a_patch(tmp_repo):
+    from services.verification.sandbox import WeakSubprocessSandbox
+
+    repo, bad = tmp_repo
+    revert = subprocess.run(
+        ["git", "-C", str(repo), "diff", bad, f"{bad}^", "--", "shopapp/payments/pricing.py"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    v = verify(repo, bad, revert, WeakSubprocessSandbox(get_settings()))
+    assert v.status == "failed" and "gives no isolation" in v.reason, v.reason

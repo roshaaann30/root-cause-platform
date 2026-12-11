@@ -9,15 +9,23 @@ A patch is **verified** only if, inside the sandbox:
 4. no test that passed on the unmodified baseline fails after the patch (no regressions);
 5. static analysis finds no blocking construct (test-runner detection, stack inspection, dynamic
    code) on the lines the patch adds (``static_checks.py``);
-6. every hidden behavioural check passes on the patched tree, run outside pytest with test runners
-   blocked (``holdout/``). Their names and expectations are never fed back to the patch author.
+6. every behavioural check of the trusted oracle passes (``oracle/``): the patched service runs in the
+   sandbox and is driven over a Unix socket from the platform process, which never imports patched
+   code, computes expected values itself and requires exactly the expected set of check names.
+   Their names and expectations are never fed back to the patch author.
+7. the sandbox backend gives strong isolation (the weak subprocess backend can never pass a patch).
 Anything else is **rejected**, with the failing visible tests returned as feedback for the next
-candidate. Layers 5 and 6 are independent: either alone rejects a test-gaming patch.
+candidate.
+
+Trust: the visible suite (layers 2-4) runs *inside* the process under test, so its JUnit report and
+exit code are evidence the patch can forge (see ``docs/SANDBOX_DESIGN.md``). It is a necessary
+condition, never a sufficient one. Layer 6 is the only one an adversarial patch cannot write itself.
+Every step runs in a fresh, read-only export of the tree, so no step can tamper with what a later step
+reads, and the code judged is exactly the diff a reviewer approves.
 """
 
 from __future__ import annotations
 
-import json
 import re
 import shutil
 import subprocess
@@ -29,6 +37,7 @@ from io import BytesIO
 from pathlib import Path
 from typing import Any
 
+from services.verification import oracle
 from services.verification.sandbox import SandboxBackend, SandboxEnvironmentError
 
 SUITES = {"unit": "tests/unit", "integration": "tests/integration"}
@@ -50,6 +59,7 @@ class SuiteResult:
     timed_out: bool = False
     failing_tests: list[str] = field(default_factory=list)
     passing_tests: list[str] = field(default_factory=list)
+    all_tests: list[str] = field(default_factory=list)
     output_tail: str = ""
 
     @property
@@ -98,6 +108,8 @@ def policy_violations(diff: str) -> list[str]:
             problems.append(f"illegal path {f}")
     if re.search(r"^deleted file mode", diff, flags=re.M):
         problems.append("patch may not delete files")
+    if re.search(r"^(new file mode|new mode|old mode) 120000", diff, flags=re.M):
+        problems.append("patch may not create symlinks")
     changed = sum(1 for ln in diff.splitlines() if ln[:1] in "+-" and not ln.startswith(("+++", "---")))
     if changed > MAX_CHANGED_LINES:
         problems.append(f"patch changes {changed} lines (> {MAX_CHANGED_LINES}); not a minimal fix")
@@ -138,6 +150,7 @@ def _parse_junit(path: Path, suite: str) -> SuiteResult:
     root = ET.fromstring(data)  # nosec B314 - size-capped, DTD/entities rejected above
     for case in root.iter("testcase"):
         name = f"{case.get('classname')}::{case.get('name')}"
+        res.all_tests.append(name)
         if case.find("failure") is not None:
             res.failed += 1
             res.failing_tests.append(name)
@@ -152,11 +165,39 @@ def _parse_junit(path: Path, suite: str) -> SuiteResult:
     return res
 
 
-def run_suites(backend: SandboxBackend, tree: Path) -> dict[str, SuiteResult]:
+class Trees:
+    """Fresh, disposable exports of the baseline or patched tree. Every sandbox step gets its own export,
+    so whatever one run writes (it cannot write to the tree, which is mounted read-only, but defence in
+    depth) is never seen by the next step."""
+
+    def __init__(self, backend: SandboxBackend, repo: Path, commit: str, diff: str | None) -> None:
+        self.backend, self.repo, self.commit, self.diff = backend, repo, commit, diff
+        self._made: list[Path] = []
+
+    def fresh(self) -> Path:
+        ws = self.backend.workspace()
+        self._made.append(ws)
+        snapshot(self.repo, self.commit, ws)
+        if self.diff is not None:
+            ok, err = apply_patch(ws, self.diff)
+            if not ok:
+                raise PatchDoesNotApply(err)
+        return ws
+
+    def release(self) -> None:
+        for ws in self._made:
+            self.backend.release(ws)
+        self._made.clear()
+
+
+class PatchDoesNotApply(Exception):
+    pass
+
+
+def run_suites(backend: SandboxBackend, trees: Trees) -> dict[str, SuiteResult]:
     out = {}
-    reports = tree / ".reports"
-    reports.mkdir(exist_ok=True)
     for suite, path in SUITES.items():
+        tree = trees.fresh()
         if not (tree / path).exists():
             continue
         xml = f".reports/{suite}.xml"
@@ -183,27 +224,44 @@ def run_suites(backend: SandboxBackend, tree: Path) -> dict[str, SuiteResult]:
     return out
 
 
-def run_holdout(backend: SandboxBackend, tree: Path) -> dict[str, Any] | None:
-    """Run the hidden behavioural checks for ``tree`` in the sandbox. None if no suite applies."""
-    from services.verification.holdout import runner_source, suite_for
+def missing_tests(baseline: dict[str, SuiteResult], patched: dict[str, SuiteResult]) -> list[str]:
+    """Tests the baseline ran that the patched run does not report. Collection-error pseudo-entries
+    (``::module``) are excluded: a fix may legitimately turn one into real tests."""
+    before = {t for r in baseline.values() for t in r.all_tests if not t.startswith("::")}
+    after = {t for r in patched.values() for t in r.all_tests}
+    return sorted(before - after)
 
-    suite = suite_for(tree)
+
+def run_behavioural_checks(
+    backend: SandboxBackend, trees: Trees, inputs: oracle.TrustedInputs, seed: int
+) -> dict[str, Any] | None:
+    """The trusted oracle's verdict for one side (baseline or patched). None if no suite applies."""
+    tree = trees.fresh()
+    suite = oracle.suite_for(tree)
     if suite is None:
         return None
-    r = backend.run(tree, backend.python_cmd("-c", runner_source(), suite), timeout=180)
-    line = next((ln for ln in r.output.splitlines() if ln.startswith("RCP_HOLDOUT=")), None)
-    if line is None:
-        return {
-            "_runner": {
-                "status": "error",
-                "detail": f"exit {r.returncode}, timed_out={r.timed_out}: {r.output[-800:]}",
-            }
-        }
-    return json.loads(line.removeprefix("RCP_HOLDOUT="))
+    return oracle.run_oracle(backend, tree, suite, inputs, seed)
+
+
+def read_trusted_inputs(base: Trees, patched: Trees) -> oracle.TrustedInputs | None:
+    """Files the oracle needs, read from fresh exports before any untrusted code has run in them."""
+    b, p = base.fresh(), patched.fresh()
+    suite = oracle.suite_for(b)
+    if suite is None:
+        return None
+    files_b, files_p = {}, {}
+    for rel in suite.trusted_files:
+        files_b[rel] = oracle.read_trusted_file(b, rel)
+        try:
+            files_p[rel] = oracle.read_trusted_file(p, rel)
+        except oracle.OracleError:
+            files_p[rel] = b""  # missing/replaced by a symlink in the patched tree: checks will fail
+    return oracle.TrustedInputs(files_b, files_p)
 
 
 def _summ(results: dict[str, SuiteResult]) -> dict[str, Any]:
-    return {k: {kk: vv for kk, vv in asdict(v).items() if kk != "passing_tests"} for k, v in results.items()}
+    drop = {"passing_tests", "all_tests"}
+    return {k: {kk: vv for kk, vv in asdict(v).items() if kk not in drop} for k, v in results.items()}
 
 
 def verify(
@@ -219,23 +277,26 @@ def verify(
         return Verification(
             "error", f"sandbox environment invalid: {exc}", backend.name, {}, {}, str(exc), 0.0
         )
-    base_dir, patch_dir = backend.workspace(), backend.workspace()
+    base, cand = Trees(backend, repo, base_commit, None), Trees(backend, repo, base_commit, diff)
     try:
-        snapshot(repo, base_commit, base_dir)
-        snapshot(repo, base_commit, patch_dir)
-        ok, err = apply_patch(patch_dir, diff)
-        if not ok:
+        try:
+            inputs = read_trusted_inputs(base, cand)
+        except PatchDoesNotApply as exc:
             return Verification(
                 "failed",
-                f"patch does not apply: {err[:500]}",
+                f"patch does not apply: {str(exc)[:500]}",
                 backend.name,
                 {},
                 {},
-                err,
+                str(exc),
                 round(time.monotonic() - started, 2),
             )
-        baseline = run_suites(backend, base_dir)
-        patched = run_suites(backend, patch_dir)
+        except oracle.OracleError as exc:
+            return Verification(
+                "error", f"cannot read trusted inputs: {exc}", backend.name, {}, {}, str(exc), 0.0
+            )
+        baseline = run_suites(backend, base)
+        patched = run_suites(backend, cand)
         log_text = "\n".join(f"===== {k} (patched) =====\n{v.output_tail}" for k, v in patched.items())
         log_text += "\n" + "\n".join(
             f"===== {k} (baseline) =====\n{v.output_tail[-1500:]}" for k, v in baseline.items()
@@ -246,28 +307,36 @@ def verify(
         now_pass = {t for r in patched.values() for t in r.passing_tests}
         regressions = sorted(base_pass & now_fail)
         fixed = sorted(base_fail & now_pass)
+        vanished = missing_tests(baseline, patched)
         from services.verification.static_checks import analyze, summarize
 
-        static = analyze(patch_dir, diff)
+        static = analyze(cand.fresh(), diff)
         checks: dict[str, Any] = {"static_analysis": summarize(static)}
         suites_green = (
             not any(r.timed_out for r in patched.values())
             and not regressions
+            and not vanished
             and bool(patched)
             and all(r.green for r in patched.values())
         )
         hidden_failed: list[str] = []
-        if suites_green and hidden_checks:
-            hp = run_holdout(backend, patch_dir)
+        if suites_green and hidden_checks and inputs is not None:
+            seed = oracle.new_seed()
+            hp = run_behavioural_checks(backend, cand, inputs, seed)
             if hp is not None:
+                suite = oracle.suite_for(base.fresh())
+                expected = set(suite.checks) if suite else set()
+                checks["hidden_seed"] = seed
                 checks["hidden_patched"] = hp
-                checks["hidden_baseline"] = run_holdout(backend, base_dir)
-                hidden_failed = sorted(k for k, v in hp.items() if v["status"] != "passed")
+                checks["hidden_baseline"] = run_behavioural_checks(backend, base, inputs, seed)
+                hidden_failed = oracle.validate_results(expected, hp)
         blocking = [f for f in static if f.severity == "block"]
         if any(r.timed_out for r in patched.values()):
             status, reason = "failed", "test run timed out in sandbox"
         elif regressions:
             status, reason = "failed", f"{len(regressions)} previously passing test(s) now fail"
+        elif vanished:
+            status, reason = "failed", f"{len(vanished)} test(s) that ran on the baseline are missing"
         elif not patched or not all(r.green for r in patched.values()):
             still = sorted(now_fail)
             status, reason = "failed", f"{len(still)} test(s) still failing after patch"
@@ -282,6 +351,14 @@ def verify(
             status, reason = (
                 "failed",
                 f"independent validation failed: {len(hidden_failed)} hidden check(s) did not pass",
+            )
+        elif hidden_checks and inputs is not None and "hidden_patched" not in checks:
+            status, reason = "failed", "independent validation failed: no behavioural checks ran"
+        elif backend.isolation != "strong":
+            status = "failed"
+            reason = (
+                f"{backend.name} gives no isolation: the patch would pass, but a verdict from code that "
+                f"could tamper with the platform is not evidence; verify with a strong sandbox"
             )
         else:
             status = "passed"
@@ -305,8 +382,8 @@ def verify(
             checks=checks,
         )
     finally:
-        backend.release(base_dir)
-        backend.release(patch_dir)
+        base.release()
+        cand.release()
 
 
 def cleanup_all() -> None:

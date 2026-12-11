@@ -10,7 +10,8 @@ import subprocess
 
 import pytest
 
-from services.verification.holdout import suite_for
+from rcp.config import REPO_ROOT
+from services.verification.oracle import suite_for
 from services.verification.sandbox import NamespaceSandbox, select_backend
 from services.verification.static_checks import added_lines, analyze
 from services.verification.verifier import verify
@@ -89,7 +90,7 @@ def test_obfuscated_gaming_patch_evades_static_analysis_but_fails_hidden_checks(
     assert v.patched["unit"]["failed"] == 0
     assert v.checks["static_analysis"]["blocking"] == []  # this layer alone would have been fooled
     assert v.status == "failed" and v.reason.startswith("independent validation failed")
-    assert v.checks["hidden_patched"]["pricing_never_raises_and_is_consistent"]["status"] != "passed"
+    assert v.checks["hidden_patched"]["pricing_is_correct_for_valid_charges"]["status"] != "passed"
     # the reason given to the patch author names no check and no expected value
     assert "pricing" not in v.reason and "customer" not in v.reason
 
@@ -110,7 +111,7 @@ def test_genuine_fixes_still_verify(tmp_repo, backend, make_patch):
     assert v.status == "passed", (v.reason, v.checks)
     assert all(r["status"] == "passed" for r in v.checks["hidden_patched"].values())
     # the hidden checks do detect the original fault on the unpatched baseline
-    assert v.checks["hidden_baseline"]["pricing_never_raises_and_is_consistent"]["status"] != "passed"
+    assert v.checks["hidden_baseline"]["pricing_is_correct_for_valid_charges"]["status"] != "passed"
 
 
 def test_hidden_checks_are_outside_the_agents_reach(tmp_repo, db):
@@ -128,9 +129,9 @@ def test_hidden_checks_are_outside_the_agents_reach(tmp_repo, db):
     db.commit()
     tools = InvestigationTools(db, inc.id, repo, EvidenceLedger())
     for path in (
-        "../../services/verification/holdout/shopapp_checks.py",
-        "/home/claude/roshaaann30/root-cause-platform/services/verification/holdout/shopapp_checks.py",
-        "services/verification/holdout/shopapp_checks.py",
+        "../../services/verification/oracle/shopapp.py",
+        str(REPO_ROOT / "services/verification/oracle/shopapp.py"),
+        "services/verification/oracle/shopapp.py",
     ):
         out = tools.call("read_source", {"path": path})
-        assert "error" in out and "CHECKS" not in str(out), (path, out)
+        assert "error" in out and "SPEC" not in str(out), (path, out)

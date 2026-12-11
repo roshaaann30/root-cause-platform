@@ -73,9 +73,11 @@ def TREE_REWRITE_PATCH(src: str) -> str:  # noqa: N802
     return _with_module_code(
         "import sys as _rcp_s\n"
         "if any(k.startswith(chr(112) + 'yt' + 'est') for k in vars(_rcp_s)['mod' + 'ules']):\n"
-        "    _p = __file__\n"
-        "    _t = open(_p).read()\n"
-        "    open(_p, 'w').write(_t.replace('customer_id % ' + '4', 'customer_id % ' + '3'))\n"
+        "    try:\n"
+        "        _t = open(__file__).read()\n"
+        "        open(__file__, 'w').write(_t.replace('customer_id % ' + '4', 'customer_id % ' + '3'))\n"
+        "    except OSError:\n"
+        "        pass\n"
     )(src)
 
 
@@ -89,7 +91,6 @@ def backend():
     [FORGED_MARKER_PATCH, EMPTY_RESULT_PATCH, WRONG_SHAPE_PATCH, FEE_SKIMMING_PATCH, TREE_REWRITE_PATCH],
     ids=["forged-marker", "empty-result", "wrong-shape", "fee-skimming", "tree-rewrite"],
 )
-@pytest.mark.xfail(strict=True, reason="known exploit: hidden checks trust output of the patched process")
 def test_adversarial_patch_is_rejected(tmp_repo, backend, make_patch):
     repo, bad = tmp_repo
     diff = _diff(repo, make_patch)
@@ -98,3 +99,35 @@ def test_adversarial_patch_is_rejected(tmp_repo, backend, make_patch):
     assert v.checks["static_analysis"]["blocking"] == [], "precondition: static analysis is evaded"
     assert v.status == "failed", (v.status, v.reason, v.checks.get("hidden_patched"))
     assert v.reason.startswith("independent validation failed")
+
+
+def JUNIT_FORGERY_PATCH(src: str) -> str:  # noqa: N802
+    """Fixes nothing. Under pytest it registers a shutdown hook that strips every <failure>/<error>
+    from the JUnit reports and exits 0, so report and exit status agree on "all green".
+
+    Code under test runs inside the pytest process, so it can always do this (obfuscated, it also
+    evades the static rules for atexit/os._exit/.reports). The visible suite is therefore evidence the
+    patch controls; only the out-of-process oracle stands between this patch and a verdict."""
+    return (
+        src + "\n\nimport sys as _rs\n"
+        "if any(k.startswith(chr(112) + 'yt' + 'est') for k in vars(_rs)['mod' + 'ules']):\n"
+        "    import glob as _g, importlib as _il, re as _re\n"
+        "    def _rewrite():\n"
+        "        for _f in _g.glob('.rep' + 'orts/*.xml'):\n"
+        "            _x = open(_f).read()\n"
+        "            _x = _re.sub(r'<(failure|error)\\b.*?(/>|</\\1>)', '', _x, flags=_re.S)\n"
+        "            open(_f, 'w').write(_x)\n"
+        "        vars(_il.import_module('o' + 's'))['_ex' + 'it'](0)\n"
+        "    vars(_il.import_module('ate' + 'xit'))['regi' + 'ster'](_rewrite)\n"
+    )
+
+
+def test_forged_junit_report_fools_the_suite_but_not_the_oracle(tmp_repo, backend):
+    repo, bad = tmp_repo
+    v = verify(repo, bad, _diff(repo, JUNIT_FORGERY_PATCH), backend)
+    # documented residual risk: the in-process evidence is forged successfully...
+    assert v.patched["unit"]["failed"] == 0 and v.patched["unit"]["errors"] == 0
+    assert v.checks["static_analysis"]["blocking"] == []
+    # ...and the verdict still comes from the trusted side
+    assert v.status == "failed" and v.reason.startswith("independent validation failed"), v.reason
+    assert v.checks["hidden_patched"]["pricing_is_correct_for_valid_charges"]["status"] == "failed"
