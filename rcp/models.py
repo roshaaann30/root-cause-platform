@@ -325,6 +325,14 @@ class AuditEvent(Base):
 ACTIVE_JOB_STATES = ("queued", "running", "retrying")
 
 
+class DetectionState(Base):
+    """Watermark of incremental detection: the newest window already scored (``services/detection``)."""
+
+    __tablename__ = "detection_state"
+    name: Mapped[str] = mapped_column(String(32), primary_key=True)
+    watermark: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class LoginThrottle(Base):
     """Failed-login counters per client address and per username (``rcp/throttle.py``)."""
 

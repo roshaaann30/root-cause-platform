@@ -13,8 +13,6 @@ from rcp.models import Anomaly, Deployment, Incident, Investigation, Patch, Serv
 from services.detection import service as detection
 from tests.integration.test_detection_api import episode  # noqa: F401 - fixture
 
-pytestmark = pytest.mark.xfail(strict=True, reason="unbounded queries / non-incremental detection")
-
 
 @contextmanager
 def count_loads(*models):

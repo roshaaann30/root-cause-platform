@@ -17,6 +17,7 @@ from rcp.logging import get_logger
 from rcp.models import (
     Anomaly,
     Dependency,
+    DetectionState,
     FaultInjection,
     Incident,
     LocalizationResult,
@@ -34,26 +35,48 @@ _METRIC_FOR_DETECTOR = {
 }
 
 
-def load_windows(session: Session) -> pd.DataFrame:
-    rows = session.execute(select(ServiceWindow)).scalars().all()
-    return pd.DataFrame(
-        [
-            {
-                "service": r.service,
-                "window_start": pd.Timestamp(r.window_start),
-                "request_count": r.request_count,
-                "error_count": r.error_count,
-                "latency_mean_ms": r.latency_mean_ms,
-                "latency_p50_ms": r.latency_p50_ms,
-                "latency_p95_ms": r.latency_p95_ms,
-                "latency_p99_ms": r.latency_p99_ms,
-                "cpu_percent": r.cpu_percent if r.cpu_percent is not None else np.nan,
-                "memory_mb": r.memory_mb if r.memory_mb is not None else np.nan,
-                "deploy_event": r.deploy_event,
-            }
-            for r in rows
-        ]
-    )
+# Windows of history read before the watermark. The detectors' trailing baselines need 12 windows plus 4
+# of warm-up; 24 leaves margin. Localization compares the incident with the preceding windows; the
+# models were trained on episodes with 16-22 windows of history, so 20 keeps live features in that range.
+DETECTION_HISTORY_WINDOWS = 24
+LOCALIZATION_HISTORY_WINDOWS = 20
+LOCALIZATION_FUTURE_WINDOWS = 10
+_COLS = (
+    ServiceWindow.service,
+    ServiceWindow.window_start,
+    ServiceWindow.request_count,
+    ServiceWindow.error_count,
+    ServiceWindow.latency_mean_ms,
+    ServiceWindow.latency_p50_ms,
+    ServiceWindow.latency_p95_ms,
+    ServiceWindow.latency_p99_ms,
+    ServiceWindow.cpu_percent,
+    ServiceWindow.memory_mb,
+    ServiceWindow.deploy_event,
+)
+
+
+def load_windows(
+    session: Session, since: datetime | None = None, until: datetime | None = None
+) -> pd.DataFrame:
+    """Metric windows in [since, until] (columns only, no ORM objects)."""
+    q = select(*_COLS)
+    if since is not None:
+        q = q.where(ServiceWindow.window_start >= since)
+    if until is not None:
+        q = q.where(ServiceWindow.window_start <= until)
+    rows = session.execute(q).all()
+    df = pd.DataFrame(rows, columns=[c.key for c in _COLS])
+    if df.empty:
+        return df
+    df["window_start"] = pd.to_datetime(df["window_start"], utc=True)
+    for c in ("cpu_percent", "memory_mb"):
+        df[c] = pd.to_numeric(df[c], errors="coerce")
+    return df
+
+
+def _watermark(session: Session) -> DetectionState | None:
+    return session.get(DetectionState, "primary")
 
 
 def graph(session: Session) -> tuple[list[str], list[str], np.ndarray]:
@@ -81,16 +104,38 @@ def _severity(cube: MetricCube, t0: int, t1: int) -> str:
 
 
 def detect(session: Session) -> list[Incident]:
-    """Score every window with every calibrated detector; open incidents from the primary one."""
-    windows = load_windows(session)
+    """Score new windows with every calibrated detector; open incidents from the primary one.
+
+    Incremental: only windows after the stored watermark are scored (plus enough history before it for
+    the detectors' trailing baselines), and the watermark advances to the newest window seen. Re-running
+    over the same data opens nothing. Limitation: a window that arrives *later* than a newer one already
+    processed is never scored; ingestion writes windows in time order, so this does not happen in practice.
+    An alarm run that started before the watermark belongs to an incident opened earlier and is skipped."""
+    state = _watermark(session)
+    win_s = get_settings().window_seconds
+    since = (
+        state.watermark - timedelta(seconds=win_s * DETECTION_HISTORY_WINDOWS) if state is not None else None
+    )
+    windows = load_windows(session, since=since)
     if windows.empty:
         return []
     names, kinds, _ = graph(session)
     names = [n for n in names if n in set(windows["service"])]
     cube = build_cube(windows, names)
+    new_from = 0
+    if state is not None:
+        wm = pd.Timestamp(state.watermark)
+        wm = wm.tz_localize("UTC") if wm.tzinfo is None else wm
+        new_from = next((i for i, t in enumerate(cube.times) if t > wm), len(cube.times))
+    if new_from >= len(cube.times):
+        return []
+    newest = cube.times[-1].to_pydatetime()
+    if state is None:
+        session.add(DetectionState(name="primary", watermark=newest))
+    else:
+        state.watermark = newest
     detectors = load_detectors()
     primary = primary_detector_name()
-    win_s = get_settings().window_seconds
     alarms_by_det: dict[str, np.ndarray] = {}
     for name, det in detectors.items():
         scores = det.scores(cube)
@@ -98,6 +143,8 @@ def detect(session: Session) -> list[Incident]:
         alarms[:4] = False  # warm-up: not enough history
         alarms_by_det[name] = alarms
         for t, v in zip(*np.nonzero(alarms), strict=True):
+            if t < new_from:
+                continue  # scored in an earlier pass
             metric = _METRIC_FOR_DETECTOR.get(name, "")
             base_m = "err_rate" if metric.startswith("err") else "lat_p95"
             hist = cube.values[base_m][max(0, t - 12) : t, v]
@@ -127,6 +174,8 @@ def detect(session: Session) -> list[Incident]:
             gap = 0 if system[t] else gap + 1
             t += 1
         end = t - 1 - gap
+        if start < new_from:
+            continue  # this run was opened as an incident in an earlier pass
         incidents.append(_open_incident(session, cube, start, end, alarms_by_det, names, win_s))
     session.flush()
     for inc in incidents:
@@ -185,7 +234,12 @@ def _open_incident(session, cube, start, end, alarms_by_det, names, win_s) -> In
 
 
 def localize(session: Session, incident: Incident) -> dict[str, list[dict]]:
-    windows = load_windows(session)
+    win = timedelta(seconds=get_settings().window_seconds)
+    windows = load_windows(
+        session,
+        since=incident.started_at - win * LOCALIZATION_HISTORY_WINDOWS,
+        until=incident.started_at + win * LOCALIZATION_FUTURE_WINDOWS,
+    )
     names, kinds, ei = graph(session)
     cube = build_cube(windows, names)
     onset = next(i for i, t in enumerate(cube.times) if t.to_pydatetime() >= incident.started_at)

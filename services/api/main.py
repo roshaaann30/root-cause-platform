@@ -6,7 +6,8 @@ import asyncio
 import json
 import time
 from collections import defaultdict
-from datetime import timedelta
+from collections.abc import Sequence
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -58,6 +59,7 @@ from rcp.security import (
 from services.api import serializers as ser
 from services.api.auth import Principal, current_principal, current_user, require_role
 from services.api.deps import get_db
+from services.api.pagination import PageParams, page_params, paginate
 from services.investigation.agent import start_investigation
 from services.verification.approval import ApprovalError, ApprovalForbidden, decide
 from services.verification.sandbox import SandboxEnvironmentError, SandboxUnavailable, select_backend
@@ -71,6 +73,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH"],
     allow_headers=["Authorization", "Content-Type", "X-RCP-CSRF"],
+    expose_headers=["X-Next-Cursor"],
 )
 # every /api route except /api/health and /api/auth/login requires an authenticated user
 api = APIRouter(dependencies=[Depends(current_user)])
@@ -232,9 +235,15 @@ class UserUpdate(BaseModel):
 
 @app.get("/api/users")
 def list_users(
-    _: User = Depends(require_role("admin")), db: Session = Depends(get_db)
+    response: Response,
+    page: PageParams = Depends(page_params),
+    _: User = Depends(require_role("admin")),
+    db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
-    return [_user_out(u) for u in db.scalars(select(User).order_by(User.id))]
+    rows = paginate(
+        select(User), [(User.id, False)], page, lambda q: db.scalars(q).all(), lambda u: [u.id], response
+    )
+    return [_user_out(u) for u in rows]
 
 
 @app.post("/api/users", status_code=201)
@@ -270,14 +279,18 @@ def update_user(
 
 @app.get("/api/audit")
 def audit_log(
-    limit: int = Query(200, le=1000),
+    response: Response,
+    page: PageParams = Depends(page_params),
     action: str | None = None,
     _: User = Depends(require_role("admin")),
     db: Session = Depends(get_db),
 ):
-    q = select(AuditEvent).order_by(AuditEvent.id.desc()).limit(limit)
+    q = select(AuditEvent)
     if action:
         q = q.where(AuditEvent.action == action)
+    rows = paginate(
+        q, [(AuditEvent.id, True)], page, lambda st: db.scalars(st).all(), lambda e: [e.id], response
+    )
     return [
         {
             "id": e.id,
@@ -289,7 +302,7 @@ def audit_log(
             "details": e.details,
             "hash": e.hash,
         }
-        for e in db.scalars(q)
+        for e in rows
     ]
 
 
@@ -312,23 +325,57 @@ def _load_results() -> dict[str, Any]:
     return out
 
 
+OVERVIEW_TRAFFIC_WINDOW = timedelta(hours=1)
+OVERVIEW_INVESTIGATION_SAMPLE = 500
+
+
+def _avg_seconds(db: Session, end: Any, start: Any) -> Any:
+    """SQL expression: mean of (end - start) in seconds, for the database in use."""
+    if db.get_bind().dialect.name == "postgresql":
+        return func.avg(func.extract("epoch", end - start))
+    return func.avg((func.julianday(end) - func.julianday(start)) * 86400.0)
+
+
 @api.get("/api/overview")
 def overview(db: Session = Depends(get_db)) -> dict[str, Any]:
-    incidents = db.scalars(select(Incident).order_by(Incident.started_at.desc())).all()
-    invs = db.scalars(select(Investigation)).all()
-    ttr = [(i.resolved_at - i.started_at).total_seconds() for i in incidents if i.resolved_at is not None]
-    mttr = float(np.mean(ttr)) if ttr else None
-    by_id = {i.id: i for i in incidents}
-    diag: list[float] = []
-    for inv in invs:
-        if inv.finished_at is not None and inv.status == "completed" and inv.incident_id in by_id:
-            diag.append((inv.finished_at - by_id[inv.incident_id].started_at).total_seconds())
+    """Dashboard summary. Every figure is an aggregate computed in SQL or a bounded slice: the cost of
+    this request does not grow with the number of incidents, investigations or approvals ever stored.
+    The traffic chart covers the last hour of windows; the mean investigation duration is taken over
+    the most recent 500 investigations."""
+    n_incidents = db.scalar(select(func.count()).select_from(Incident)) or 0
+    open_incidents = db.scalar(
+        select(func.count()).select_from(Incident).where(Incident.status != "resolved")
+    )
+    active = db.scalar(
+        select(func.count())
+        .select_from(Investigation)
+        .where(Investigation.status.in_(["queued", "running", "retrying"]))
+    )
+    mttr = db.scalar(
+        select(_avg_seconds(db, Incident.resolved_at, Incident.started_at)).where(
+            Incident.resolved_at.is_not(None)
+        )
+    )
+    diag = db.scalar(
+        select(_avg_seconds(db, Investigation.finished_at, Incident.started_at))
+        .join(Incident, Incident.id == Investigation.incident_id)
+        .where(Investigation.status == "completed", Investigation.finished_at.is_not(None))
+    )
+    reports: Sequence[Any] = db.scalars(
+        select(Investigation.report)
+        .where(Investigation.report.is_not(None))
+        .order_by(Investigation.id.desc())
+        .limit(OVERVIEW_INVESTIGATION_SAMPLE)
+    ).all()
     inv_secs = [
-        float(inv.report["investigation_seconds"])
-        for inv in invs
-        if inv.report and inv.report.get("investigation_seconds") is not None
+        float(r["investigation_seconds"])
+        for r in reports
+        if isinstance(r, dict) and r.get("investigation_seconds") is not None
     ]
-    approvals = db.scalars(select(Approval)).all()
+    decided = db.execute(
+        select(func.count(), func.sum(case((Approval.decision == "approved", 1), else_=0)))
+    ).one()
+    n_decisions, n_approved = int(decided[0] or 0), int(decided[1] or 0)
     results = _load_results()
     model = {}
     if "offline" in results:
@@ -346,43 +393,55 @@ def overview(db: Session = Depends(get_db)) -> dict[str, Any]:
             "graphsage_top3": loc["graphsage"]["test"]["top3"]["mean"],
             "best_heuristic_top1": max(v["test"]["top1"] for k, v in loc.items() if v["kind"] == "baseline"),
         }
-    sev: dict[str, int] = defaultdict(int)
-    for i in incidents:
-        sev[i.severity] += 1
-    windows = db.execute(
-        select(
-            ServiceWindow.window_start,
-            func.sum(ServiceWindow.request_count),
-            func.sum(ServiceWindow.error_count),
-        )
-        .group_by(ServiceWindow.window_start)
-        .order_by(ServiceWindow.window_start)
+    sev = dict(db.execute(select(Incident.severity, func.count()).group_by(Incident.severity)).all())
+    recent = db.scalars(
+        select(Incident).order_by(Incident.started_at.desc(), Incident.id.desc()).limit(8)
     ).all()
-    anomalies = db.execute(select(Anomaly.window_start, func.count()).group_by(Anomaly.window_start)).all()
-    an_map = {w: c for w, c in anomalies}
+    newest = db.scalar(select(func.max(ServiceWindow.window_start)))
+    windows: list[Any] = []
+    an_map: dict[Any, int] = {}
+    if newest is not None:
+        since = newest - OVERVIEW_TRAFFIC_WINDOW
+        windows = list(
+            db.execute(
+                select(
+                    ServiceWindow.window_start,
+                    func.sum(ServiceWindow.request_count),
+                    func.sum(ServiceWindow.error_count),
+                )
+                .where(ServiceWindow.window_start >= since)
+                .group_by(ServiceWindow.window_start)
+                .order_by(ServiceWindow.window_start)
+            ).all()
+        )
+        an_map = dict(
+            db.execute(
+                select(Anomaly.window_start, func.count())
+                .where(Anomaly.window_start >= since)
+                .group_by(Anomaly.window_start)
+            ).all()
+        )
     return {
         "totals": {
-            "incidents": len(incidents),
-            "open_incidents": sum(i.status not in ("resolved",) for i in incidents),
-            "active_investigations": sum(i.status in ("queued", "running", "retrying") for i in invs),
+            "incidents": n_incidents,
+            "open_incidents": open_incidents,
+            "active_investigations": active,
             "anomalies": db.scalar(select(func.count()).select_from(Anomaly)),
             "services": db.scalar(select(func.count()).select_from(Service)),
             "verified_patches": db.scalar(
                 select(func.count()).select_from(Patch).where(Patch.status.in_(["verified", "approved"]))
             ),
-            "spans": db.scalar(select(func.count()).select_from(Span)),
-            "logs": db.scalar(select(func.count()).select_from(LogRecord)),
+            "spans": _estimated_rows(db, Span),
+            "logs": _estimated_rows(db, LogRecord),
         },
-        "mttr_seconds": mttr,
-        "mean_time_to_diagnosis_seconds": float(np.mean(diag)) if diag else None,
+        "mttr_seconds": float(mttr) if mttr is not None else None,
+        "mean_time_to_diagnosis_seconds": float(diag) if diag is not None else None,
         "mean_investigation_seconds": float(np.mean(inv_secs)) if inv_secs else None,
-        "fix_acceptance_rate": (sum(a.decision == "approved" for a in approvals) / len(approvals))
-        if approvals
-        else None,
-        "human_decisions": len(approvals),
-        "severity": dict(sev),
+        "fix_acceptance_rate": (n_approved / n_decisions) if n_decisions else None,
+        "human_decisions": n_decisions,
+        "severity": sev,
         "model": model,
-        "recent_incidents": [ser.incident_brief(i) for i in incidents[:8]],
+        "recent_incidents": [ser.incident_brief(i) for i in recent],
         "traffic": [
             {"t": w, "requests": int(r or 0), "errors": int(e or 0), "anomalies": an_map.get(w, 0)}
             for w, r, e in windows
@@ -390,17 +449,85 @@ def overview(db: Session = Depends(get_db)) -> dict[str, Any]:
     }
 
 
+def _estimated_rows(db: Session, model: Any) -> int:
+    """Row count of a (partitioned, potentially huge) telemetry table. On PostgreSQL this reads the
+    planner's estimate instead of COUNT(*), which scans every partition; elsewhere it counts."""
+    if db.get_bind().dialect.name == "postgresql":
+        from sqlalchemy import text
+
+        est = db.scalar(
+            text(
+                "SELECT COALESCE(SUM(GREATEST(c.reltuples, 0)), 0)::bigint FROM pg_inherits i "
+                "JOIN pg_class c ON c.oid = i.inhrelid WHERE i.inhparent = CAST(:t AS regclass)"
+            ),
+            {"t": model.__tablename__},
+        )
+        if est:  # 0 means "never analysed" as often as "empty": count those exactly
+            return int(str(est))
+    return int(db.scalar(select(func.count()).select_from(model)) or 0)
+
+
 # ------------------------------------------------------------------------ incidents --
 @api.get("/api/incidents")
-def list_incidents(status: str | None = None, db: Session = Depends(get_db)) -> list[dict[str, Any]]:
-    q = select(Incident).order_by(Incident.started_at.desc())
+def list_incidents(
+    response: Response,
+    page: PageParams = Depends(page_params),
+    status: str | None = None,
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    q = select(Incident)
     if status:
         q = q.where(Incident.status == status)
-    return [ser.incident_brief(i) for i in db.scalars(q)]
+    rows = paginate(
+        q,
+        [(Incident.started_at, True), (Incident.id, True)],
+        page,
+        lambda st: db.scalars(st).all(),
+        lambda i: [i.started_at, i.id],
+        response,
+    )
+    return [ser.incident_brief(i) for i in rows]
 
 
 SERIES_MAX_SERVICES = 12
 SERIES_TOP_RANKED = 5
+
+
+DEPLOY_LOOKBACK = timedelta(minutes=30)
+
+
+def _changing_deployments(db: Session, since: datetime, until: datetime) -> list[Deployment]:
+    """Deployments in [since, until] that changed what a service runs.
+
+    Reads only the deployments inside the window plus, per service deployed in it, the single latest
+    deployment before ``since`` (to know what it ran before). The old version scanned every deployment
+    in history up to ``until``."""
+    recent = db.scalars(
+        select(Deployment)
+        .where(Deployment.deployed_at.between(since, until))
+        .order_by(Deployment.deployed_at, Deployment.id)
+    ).all()
+    services = {d.service for d in recent}
+    last_commit: dict[str, str] = {}
+    if services:
+        latest = (
+            select(Deployment.service, func.max(Deployment.deployed_at).label("at"))
+            .where(Deployment.deployed_at < since, Deployment.service.in_(services))
+            .group_by(Deployment.service)
+            .subquery()
+        )
+        for svc, commit in db.execute(
+            select(Deployment.service, Deployment.commit_hash).join(
+                latest, (Deployment.service == latest.c.service) & (Deployment.deployed_at == latest.c.at)
+            )
+        ):
+            last_commit[svc] = commit
+    out = []
+    for d in recent:
+        if last_commit.get(d.service) not in (None, d.commit_hash):
+            out.append(d)
+        last_commit[d.service] = d.commit_hash
+    return out
 
 
 @api.get("/api/incidents/{incident_id}")
@@ -453,15 +580,7 @@ def get_incident(incident_id: int, db: Session = Depends(get_db)) -> dict[str, A
                 "deploy": row.deploy_event,
             }
         )
-    deploys = []
-    last_commit: dict[str, str] = {}
-    for d in db.scalars(
-        select(Deployment).where(Deployment.deployed_at <= hi).order_by(Deployment.deployed_at)
-    ):
-        changed = last_commit.get(d.service) not in (None, d.commit_hash)
-        last_commit[d.service] = d.commit_hash
-        if changed and d.deployed_at >= lo - timedelta(minutes=30):
-            deploys.append(d)  # only deployments that changed what a service runs
+    deploys = _changing_deployments(db, lo - DEPLOY_LOOKBACK, hi)
     invs = db.scalars(
         select(Investigation)
         .where(Investigation.incident_id == incident_id)
@@ -683,11 +802,18 @@ def investigate(
 
 
 @api.get("/api/investigations")
-def list_investigations(db: Session = Depends(get_db)):
-    return [
-        ser.investigation(i, with_steps=False)
-        for i in db.scalars(select(Investigation).order_by(Investigation.id.desc()))
-    ]
+def list_investigations(
+    response: Response, page: PageParams = Depends(page_params), db: Session = Depends(get_db)
+):
+    rows = paginate(
+        select(Investigation),
+        [(Investigation.id, True)],
+        page,
+        lambda st: db.scalars(st).all(),
+        lambda i: [i.id],
+        response,
+    )
+    return [ser.investigation(i, with_steps=False) for i in rows]
 
 
 @api.get("/api/investigations/{inv_id}")
@@ -751,8 +877,11 @@ class Decision(BaseModel):
 
 
 @api.get("/api/patches")
-def list_patches(db: Session = Depends(get_db)):
-    return [ser.patch(p) for p in db.scalars(select(Patch).order_by(Patch.id.desc()))]
+def list_patches(response: Response, page: PageParams = Depends(page_params), db: Session = Depends(get_db)):
+    rows = paginate(
+        select(Patch), [(Patch.id, True)], page, lambda st: db.scalars(st).all(), lambda p: [p.id], response
+    )
+    return [ser.patch(p) for p in rows]
 
 
 @api.get("/api/patches/{patch_id}")
@@ -796,11 +925,17 @@ def reverify(patch_id: int, user: User = Depends(require_role("reviewer")), db: 
 
 
 @api.get("/api/jobs")
-def list_jobs(status: str | None = None, limit: int = Query(100, le=500), db: Session = Depends(get_db)):
-    q = select(Job).order_by(Job.id.desc()).limit(limit)
+def list_jobs(
+    response: Response,
+    page: PageParams = Depends(page_params),
+    status: str | None = None,
+    db: Session = Depends(get_db),
+):
+    q = select(Job)
     if status:
         q = q.where(Job.status == status)
-    return [ser.job(j) for j in db.scalars(q)]
+    rows = paginate(q, [(Job.id, True)], page, lambda st: db.scalars(st).all(), lambda j: [j.id], response)
+    return [ser.job(j) for j in rows]
 
 
 @api.get("/api/jobs/{job_id}")
@@ -855,10 +990,16 @@ def evaluation() -> dict[str, Any]:
 
 
 @api.get("/api/services")
-def list_services(db: Session = Depends(get_db)):
-    return [
-        {"name": s.name, "kind": s.kind, "source_path": s.source_path} for s in db.scalars(select(Service))
-    ]
+def list_services(response: Response, page: PageParams = Depends(page_params), db: Session = Depends(get_db)):
+    rows = paginate(
+        select(Service),
+        [(Service.name, False)],
+        page,
+        lambda st: db.scalars(st).all(),
+        lambda s: [s.name],
+        response,
+    )
+    return [{"name": s.name, "kind": s.kind, "source_path": s.source_path} for s in rows]
 
 
 app.include_router(api)
