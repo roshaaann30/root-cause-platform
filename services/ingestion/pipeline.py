@@ -230,7 +230,7 @@ def ingest_run(session: Session, telemetry_dir: Path, repo: Path, window_seconds
 
 
 # Never purged: accounts, credentials and the audit trail outlive any demo reset.
-PRESERVED_TABLES = frozenset({"users", "api_tokens", "audit_events"})
+PRESERVED_TABLES = frozenset({"users", "api_tokens", "audit_events", "login_throttle"})
 
 
 def wipe_evidence(session: Session, actor: str = "system") -> None:
