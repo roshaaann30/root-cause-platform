@@ -173,6 +173,21 @@ jobs:
         uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0
         with: { image: "rcp-platform:ci", format: spdx-json, output-file: sbom.spdx.json, upload-artifact: true }
 
+  compose-smoke:
+    # Deployability: the real compose stack, one incident end to end, then teardown.
+    runs-on: ubuntu-24.04
+    needs: [python-tests]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with: { python-version: "${{ env.PYTHON_VERSION }}" }
+      # the worker's rootless sandbox needs unprivileged user namespaces, which Ubuntu 24.04 restricts
+      - name: allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: compose up, login -> inject -> detect -> investigate -> verify -> approve, teardown
+        run: scripts/smoke_compose.sh
+
   publish:
     # Only for version tags. Uses the workflow's own GITHUB_TOKEN for GHCR and keyless Sigstore
     # signing (OIDC); no long-lived registry or signing secrets are stored.
