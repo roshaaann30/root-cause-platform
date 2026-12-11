@@ -43,6 +43,28 @@ def _files_ok(files: list[str], roots: list[str]) -> bool:
     return all(f.startswith(allowed) for f in files)
 
 
+# Stratified subset for paid-provider runs: every family, every intensity present, and all four SEC-88
+# incidents (the case where a full revert removes a security control). Selection is deterministic so the
+# rule-based baseline can be scored on exactly the same incidents.
+SUBSET_PER_FAMILY = {"runtime": 12, "code": 10, "misleading_deploy": 6, "multi_root": 6, "escalation": 4}
+ALWAYS_INCLUDE = ("code-payments-limit-currency-regression-",)
+
+
+def stratified_subset(specs: list[IncidentSpec]) -> list[IncidentSpec]:
+    out: list[IncidentSpec] = []
+    by_family: dict[str, list[IncidentSpec]] = defaultdict(list)
+    for sp in specs:
+        by_family[sp.family].append(sp)
+    for family, members in sorted(by_family.items()):
+        want = SUBSET_PER_FAMILY.get(family, 4)
+        forced = [m for m in members if m.id.startswith(ALWAYS_INCLUDE)]
+        rest = [m for m in members if m not in forced]
+        k = max(0, want - len(forced))
+        step = max(1, len(rest) / k) if k else 1
+        out += forced + [rest[int(i * step)] for i in range(min(k, len(rest)))]  # evenly spread, not first-k
+    return sorted(out, key=lambda sp: sp.id)
+
+
 def run_incident(spec: IncidentSpec, baseline_s: float, fault_s: float, rps: float) -> dict[str, Any]:
     t0 = time.time()
     gt, tdir = simulate(spec.scenario, baseline_s, fault_s, rps, seed=spec.seed)
@@ -321,19 +343,31 @@ def main() -> None:
     ap.add_argument("--fault", type=float, default=20)
     ap.add_argument("--rps", type=float, default=25)
     ap.add_argument("--summarize", type=Path, help="only recompute the summary for a results directory")
+    ap.add_argument(
+        "--subset",
+        choices=["all", "stratified"],
+        default="all",
+        help="stratified: 38 incidents, see SUBSET_PER_FAMILY",
+    )
     args = ap.parse_args()
     if args.summarize:
         runs = [
             json.loads(ln) for ln in (args.summarize / "runs.jsonl").read_text().splitlines() if ln.strip()
         ]
+        if args.subset == "stratified":
+            keep = {sp.id for sp in stratified_subset(build_catalog())}
+            runs = [r for r in runs if r["id"] in keep]
         meta = json.loads((args.summarize / "meta.json").read_text())
-        (args.summarize / "summary.json").write_text(json.dumps(summarize(runs, meta["provider"]), indent=1))
+        name = "summary.json" if args.subset == "all" else f"summary_{args.subset}.json"
+        (args.summarize / name).write_text(json.dumps(summarize(runs, meta["provider"]), indent=1))
         print(json.dumps(summarize(runs, meta["provider"])["1_root_cause_accuracy"], indent=1))
         return
     s = get_settings()
     if s.llm_provider != args.provider:
         raise SystemExit(f"set RCP_LLM_PROVIDER={args.provider} (currently {s.llm_provider})")
     specs = build_catalog()
+    if args.subset == "stratified":
+        specs = stratified_subset(specs)
     if args.only:
         specs = [x for x in specs if x.id in args.only or x.family in args.only]
     args.out.mkdir(parents=True, exist_ok=True)
