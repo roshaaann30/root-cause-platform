@@ -195,9 +195,12 @@ class Worker:
         s = get_settings()
         with SessionLocal() as session:
             out = maintain(session, s.partition_days_ahead, s.telemetry_retention_days)
+            from rcp.throttle import purge_stale
+
+            purged = purge_stale(session)
             session.commit()
-        if out["created"] or out["dropped"]:
-            log.info("partition maintenance", extra=out)
+        if out["created"] or out["dropped"] or purged:
+            log.info("maintenance", extra={**out, "login_throttle_purged": purged})
 
     def run_once(self) -> bool:
         if time.monotonic() - self._last_reap >= self.reap_every_s:

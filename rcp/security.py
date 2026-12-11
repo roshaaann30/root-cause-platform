@@ -7,7 +7,8 @@ Design
   wrong passwords (no username enumeration by timing).
 * Tokens: 256-bit random opaque strings (``rcp_...``). Only their SHA-256 is stored; tokens expire
   and can be revoked individually or per user. No static or default credentials exist.
-* Lockout: 10 consecutive failures lock an account for 15 minutes.
+* No account lockout: failed attempts are throttled per address and per username with a progressive
+  delay (``rcp/throttle.py``), so an attacker cannot lock a real user out.
 * Roles are ordered: viewer < reviewer < admin.
 * Audit log: each event stores ``prev_hash`` and ``hash = sha256(prev_hash + canonical_json)``.
   Appends are serialized with a PostgreSQL advisory lock inside the caller's transaction, so the
@@ -28,13 +29,14 @@ from typing import Any
 from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session
 
+from rcp.logging import get_logger
 from rcp.models import ApiToken, AuditEvent, User
+
+log = get_logger(__name__)
 
 ROLES = ("viewer", "reviewer", "admin")
 ROLE_RANK = {r: i for i, r in enumerate(ROLES)}
 MIN_PASSWORD_LENGTH = 12
-MAX_FAILED_LOGINS = 10
-LOCKOUT = timedelta(minutes=15)
 GENESIS_HASH = "0" * 64
 _AUDIT_LOCK_KEY = 0x52435041  # "RCPA": pg_advisory_xact_lock key serializing audit appends
 
@@ -117,27 +119,22 @@ def create_user(
 
 
 def authenticate(session: Session, username: str, password: str) -> User:
+    """Check a password. Callers must apply ``rcp.throttle`` before and after (the API does).
+
+    Failures for *unknown* usernames are not written to the audit chain: that append takes a global
+    advisory lock, and letting anonymous traffic take it would serialize the platform. They are logged
+    and counted by the throttle instead. Failures for real accounts are audited."""
     now = datetime.now(UTC)
-    user = session.scalar(select(User).where(User.username == username).with_for_update())
+    user = session.scalar(select(User).where(User.username == username))
     if user is None:
-        verify_password(password, _DUMMY_HASH)
-        audit(
-            session, None, "auth.login_failed", "user", None, {"username": username[:64], "reason": "unknown"}
-        )
-        raise AuthError("invalid credentials")
-    if user.locked_until is not None and _aware(user.locked_until) > now:
-        audit(session, None, "auth.login_failed", "user", user.id, {"username": username, "reason": "locked"})
+        verify_password(password, _DUMMY_HASH)  # same cost as a wrong password: no user enumeration
+        log.info("login failed", extra={"ctx": {"reason": "unknown_user"}})
         raise AuthError("invalid credentials")
     if not verify_password(password, user.password_hash) or not user.is_active:
-        user.failed_logins += 1
         reason = "inactive" if user.is_active is False else "bad_password"
-        if user.failed_logins >= MAX_FAILED_LOGINS:
-            user.locked_until = now + LOCKOUT
-            user.failed_logins = 0
-            reason = "locked_now"
         audit(session, None, "auth.login_failed", "user", user.id, {"username": username, "reason": reason})
         raise AuthError("invalid credentials")
-    user.failed_logins, user.locked_until, user.last_login_at = 0, None, now
+    user.last_login_at = now
     return user
 
 

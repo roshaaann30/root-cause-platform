@@ -21,7 +21,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 from sse_starlette.sse import EventSourceResponse
 
-from rcp import jobs
+from rcp import jobs, throttle
 from rcp.config import REPO_ROOT, get_settings
 from rcp.db import SessionLocal
 from rcp.logging import configure_logging, get_logger
@@ -163,13 +163,24 @@ def _user_out(u: User) -> dict[str, Any]:
 
 
 @app.post("/api/auth/login")
-def login(body: LoginBody, response: Response, db: Session = Depends(get_db)) -> dict[str, Any]:
+def login(
+    body: LoginBody, request: Request, response: Response, db: Session = Depends(get_db)
+) -> dict[str, Any]:
     s = get_settings()
+    ip = request.client.host if request.client else "unknown"
+    try:
+        throttle.check(db, ip, body.username)  # before hashing: a throttled attempt costs one SELECT
+    except throttle.Throttled as exc:
+        raise HTTPException(
+            429, "too many failed login attempts", headers={"Retry-After": str(exc.retry_after_s)}
+        ) from None
     try:
         user = authenticate(db, body.username, body.password)
     except AuthError:
-        db.commit()  # persist the failed-attempt counter and the audit event
+        throttle.record_failure(db, ip, body.username)
+        db.commit()  # persist the throttle counters (and, for real accounts, the audit event)
         raise HTTPException(401, "invalid credentials") from None
+    throttle.record_success(db, body.username)
     ttl = timedelta(minutes=s.auth_token_ttl_minutes)
     token, row = issue_token(db, user, ttl, label=body.mode)
     audit(db, user, "auth.login", "user", user.id, {"mode": body.mode, "token_id": row.id})

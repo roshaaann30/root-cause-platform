@@ -6,12 +6,9 @@ from __future__ import annotations
 import hashlib
 from datetime import timedelta
 
-import pytest
 from sqlalchemy import func, select
 
 from rcp.models import AuditEvent
-
-pytestmark = pytest.mark.xfail(strict=True, reason="login DoS: no throttling, hard lockout, global lock")
 
 
 def _login(client, username, password, mode="token"):

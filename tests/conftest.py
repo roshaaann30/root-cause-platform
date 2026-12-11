@@ -114,11 +114,12 @@ def users(db):
     """One account per role. Passwords are random per test session (no static credentials)."""
     import secrets
 
-    from sqlalchemy import select
+    from sqlalchemy import delete, select
 
-    from rcp.models import User
+    from rcp.models import LoginThrottle, User
     from rcp.security import create_user
 
+    db.execute(delete(LoginThrottle))  # throttle state must not leak between tests
     out = {}
     for role in ("viewer", "reviewer", "admin"):
         name = f"t-{role}"
@@ -130,7 +131,6 @@ def users(db):
             from rcp.security import hash_password
 
             existing.password_hash, existing.is_active, existing.role = hash_password(pw), True, role
-            existing.failed_logins, existing.locked_until = 0, None
         out[role] = (name, pw)
     db.commit()
     return out
