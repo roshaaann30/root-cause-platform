@@ -1,8 +1,9 @@
 import numpy as np
 import torch
 
+from ml.experiments.gnn import GATRanker, GraphSAGERanker
 from ml.experiments.prep import episode_cube, episode_sample
-from ml.gnn.models import GATRanker, GraphSAGERanker, graph_nll
+from ml.gnn.models import graph_nll
 from ml.gnn.train import Ranker, TrainConfig, train_ranker
 from ml.simulation.dataset import SplitConfig, generate_split
 

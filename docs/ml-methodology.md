@@ -77,8 +77,8 @@ root, so outputs are calibrated as "probability that this service is the origin"
 * Localization is evaluated with the labelled onset (standard in RCA literature) **and** end to end, with onset
   taken from the selected detector; undetected incidents count as failures.
 * The live system is never used for training or tuning. The agent and its tools cannot access labels.
-* Learned models: 3 seeds (ablations: 2), mean ± std reported. All runs are logged to MLflow (SQLite backend under
-  `mlruns/`) and mirrored to `ml/experiments/results/*-runs.jsonl`.
+* Learned models: 3 seeds (ablations: 2), mean ± std reported. All runs are logged to
+  `ml/experiments/results/*-runs.jsonl` (params, metrics, training history).
 
 ## 6. Ablations
 

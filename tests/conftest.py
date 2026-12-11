@@ -24,7 +24,6 @@ from pathlib import Path
 
 _TMP = Path(tempfile.mkdtemp(prefix="rcp-test-"))
 os.environ.setdefault("RCP_LLM_PROVIDER", "offline")
-os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 os.environ["RCP_MODEL_DIR"] = str(_TMP / "no-models")
 os.environ["RCP_AUTH_COOKIE_SECURE"] = "false"  # TestClient talks plain http://testserver
 

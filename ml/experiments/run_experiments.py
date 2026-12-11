@@ -8,7 +8,6 @@ Usage::
 Outputs (all numbers are measured, nothing is hand-written):
     ml/experiments/results/summary.json      - every metric reported in docs/results.md
     ml/experiments/artifacts/*.pt|json|pkl   - trained models + calibrated thresholds
-    mlruns/                                  - MLflow runs (params, metrics, artifacts)
 """
 
 from __future__ import annotations

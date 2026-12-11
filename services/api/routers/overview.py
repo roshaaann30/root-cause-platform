@@ -108,8 +108,6 @@ def overview(db: Session = Depends(get_db)) -> dict[str, Any]:
             "primary_model": get_settings().localization_model,
             "primary_top1": loc[get_settings().localization_model]["test"]["top1"]["mean"],
             "primary_top3": loc[get_settings().localization_model]["test"]["top3"]["mean"],
-            "graphsage_top1": loc["graphsage"]["test"]["top1"]["mean"],
-            "graphsage_top3": loc["graphsage"]["test"]["top3"]["mean"],
             "best_heuristic_top1": max(v["test"]["top1"] for k, v in loc.items() if v["kind"] == "baseline"),
         }
     sev = dict(db.execute(select(Incident.severity, func.count()).group_by(Incident.severity)).all())

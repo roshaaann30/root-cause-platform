@@ -35,7 +35,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-ml = ["torch>=2.3,<3", "torch-geometric>=2.5,<3", "mlflow-skinny>=2.14,<4"]
+ml = ["torch>=2.3,<3", "torch-geometric>=2.5,<3"]
 # benchmark/report tooling only (load tests, evaluation graphs); not installed in images
 bench = ["matplotlib>=3.9,<4"]
 dev = ["pytest>=8,<10", "pytest-asyncio>=0.23,<2", "pytest-cov>=5,<8", "ruff>=0.5,<1", "mypy>=1.10,<2"]
@@ -58,7 +58,7 @@ filterwarnings = ["ignore::DeprecationWarning", "ignore::FutureWarning", "ignore
 [tool.ruff]
 line-length = 110
 target-version = "py312"
-extend-exclude = ["dashboard", "data", "mlruns", "alembic/versions"]
+extend-exclude = ["dashboard", "data", "alembic/versions"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM"]

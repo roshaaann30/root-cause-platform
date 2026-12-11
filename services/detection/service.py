@@ -248,12 +248,9 @@ def localize(session: Session, incident: Incident) -> dict[str, list[dict]]:
     rng = np.random.default_rng(0)
     results: dict[str, np.ndarray] = {}
     primary = get_settings().localization_model
-    for model in dict.fromkeys(
-        [primary, "mlp", "graphsage", "gat"]
-    ):  # primary first; all stored for comparison
-        ranker = load_ranker(model)
-        if ranker is not None:
-            results[model] = ranker.predict_proba(sample)
+    ranker = load_ranker(primary)  # the experimental GNNs are not run in production
+    if ranker is not None:
+        results[primary] = ranker.predict_proba(sample)
     for h in ("graph_deepest_anomalous", "graph_pagerank", "zscore_sum"):
         results[h] = HEURISTICS[h](x, ei, kinds, rng)
     out = {}

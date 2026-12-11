@@ -34,8 +34,8 @@ class Settings(BaseSettings):
     model_dir: Path = REPO_ROOT / "ml" / "experiments" / "artifacts"
     results_dir: Path = REPO_ROOT / "ml" / "experiments" / "results"
     # Primary learned ranker. MLP is the default: in a controlled 5-seed comparison GraphSAGE/GAT gave no
-    # significant accuracy gain at 4-5x the inference cost (docs/ML_MODEL_COMPARISON.md). The GNNs remain
-    # available as experimental options ("graphsage", "gat").
+    # significant accuracy gain at 4-5x the inference cost (docs/ML_MODEL_COMPARISON.md). The GNNs live in
+    # ml/experiments/gnn.py; they can still be selected here for experiments, never by default.
     localization_model: Literal["mlp", "graphsage", "gat"] = "mlp"
 
     # --- LLM -----------------------------------------------------------------------------------
