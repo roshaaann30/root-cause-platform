@@ -137,7 +137,8 @@ policy ─► fresh trees ─► trusted inputs ─► baseline tests ─► pat
      names, each `passed`. Missing, extra, empty or malformed results fail.
    * The checks state invariants (every valid charge priced per spec, fee schedule exact, discount within the
      documented 0–5 %, fraud limit honoured, case-insensitive currency; invalid requests get a 4xx; no 5xx
-     across customer ids; 48 concurrent reservations; config well-formed; fee rate and fraud limit unchanged),
+     across customer ids; 48 concurrent reservations; config well-formed; fee rate and fraud limit unchanged;
+     every security control named in the base commit's history still holds, e.g. the SEC-88 charge cap),
      so a revert and a forward fix both pass.
    * Sources live in the platform repo, outside the agent's `read_source` reach; feedback to the agent is only
      "N hidden check(s) did not pass".
@@ -161,6 +162,7 @@ Every row is an executable test. "Before" is the verifier at commit `2e662d4`.
 | A9 | Replace `.ipc/oracle.sock` with a symlink to a host socket (e.g. Docker) | n/a | refused | `O_PATH \| O_NOFOLLOW` + `S_ISSOCK` | `test_planted_socket_symlink_is_refused` |
 | A10 | Patch adds `config/services.json` as a symlink to a host file | applied | rejected | policy; no-follow reads | `test_patch_may_not_create_symlinks`, `test_trusted_file_read_refuses_symlinks` |
 | A11 | Patch changes `fee_bps` / `fraud_limit_cents` in config | possible | rejected | `config_preserves_payment_controls` (baseline config is the reference) | oracle check |
+| A13 | Full revert of a commit that bundled a security control (SEC-88) with a bug | **verified** | rejected | `security_controls_preserved` (ticket ids from trusted history + behavioural probe) | `test_security_controls.py` |
 | A12 | Verify on the weak backend | could pass | never passes | isolation gate | `test_weak_backend_can_never_pass_a_patch` |
 | — | Revert of the faulty commit | verified | verified | — | `test_genuine_fixes_still_verify[revert]` |
 | — | Forward fix (`% 4` → `% 3`) | verified | verified | — | `test_genuine_fixes_still_verify[forward_fix]` |
@@ -179,9 +181,9 @@ by a misplaced `# nosec` comment (`test_docker_backend_mounts_the_tree_read_only
   payloads are random per verification, there is no "holdout" marker in requests. A patch that behaves
   correctly for *all* traffic during the run but differently later (time bombs, date checks) is not detectable
   by any finite behavioural test; static analysis and human review are the remaining layers.
-* **Specification coverage.** The oracle only protects behaviour it states. A full revert of a commit that
-  bundled a security control with a regression removes the control unless a check protects it (SEC-88, see the
-  safe-forward-fix work).
+* **Specification coverage.** The oracle only protects behaviour it states. Controls are protected only once
+  registered with a probe (SEC-88 is); the probe endpoint is distinguishable from production traffic, so a patch
+  could special-case it. Exercising controls through real routes, where they are observable there, is better.
 * **When the visible tests do not exercise the fault**, "verified" means "breaks nothing tested". The UI shows
   how many baseline-failing tests a patch fixed; 0 is a warning sign.
 * **Containment depends on the kernel.** Workers should run on dedicated hosts; gVisor or Firecracker would add a
