@@ -34,7 +34,7 @@ class _Req:
 
 
 def test_event_stream_does_not_block_the_event_loop(db, slow_db):
-    from services.api.main import investigation_events
+    from services.api.routers.investigations import investigation_events
 
     inc = Incident(title="t", started_at=datetime.now(UTC))
     db.add(inc)

@@ -25,11 +25,21 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from rcp.errors import Conflict, DomainError, Forbidden, InvalidInput, NotFound
 from rcp.models import Approval, Incident, Patch, User
 from rcp.security import audit, has_role
 
 
-class ApprovalError(RuntimeError):
+class ApprovalError(DomainError):
+    """Base of approval failures. Git failures while promoting are plain ApprovalError (status 400 is
+    never reached: promotion runs in a worker job, not in a request)."""
+
+
+class PatchNotFound(ApprovalError, NotFound):
+    pass
+
+
+class ApprovalConflict(ApprovalError, Conflict):
     pass
 
 
@@ -123,7 +133,11 @@ def promote(session: Session, repo: Path, patch_id: int) -> str:
     return branch
 
 
-class ApprovalForbidden(ApprovalError):
+class ApprovalForbidden(ApprovalError, Forbidden):
+    pass
+
+
+class InvalidDecision(ApprovalError, InvalidInput):
     pass
 
 
@@ -136,13 +150,13 @@ def decide(
         raise ApprovalForbidden("only active reviewers or admins can decide on patches")
     patch = session.scalar(select(Patch).where(Patch.id == patch_id).with_for_update())
     if patch is None:
-        raise ApprovalError("patch not found")
+        raise PatchNotFound("patch not found")
     if decision not in ("approved", "declined"):
-        raise ApprovalError("decision must be 'approved' or 'declined'")
+        raise InvalidDecision("decision must be 'approved' or 'declined'")
     if decision == "approved" and patch.status != "verified":
-        raise ApprovalError(f"only sandbox-verified patches can be approved (status is {patch.status})")
+        raise ApprovalConflict(f"only sandbox-verified patches can be approved (status is {patch.status})")
     if patch.status in ("approved", "declined"):
-        raise ApprovalError(f"patch already {patch.status}")
+        raise ApprovalConflict(f"patch already {patch.status}")
     if decision == "approved":
         from rcp import jobs
 

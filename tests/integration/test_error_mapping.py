@@ -5,8 +5,6 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-pytestmark = pytest.mark.xfail(strict=True, reason="status codes derived from exception message text")
-
 
 @pytest.fixture
 def app_with_probe():
