@@ -33,7 +33,6 @@ class _Req:
         return False
 
 
-@pytest.mark.xfail(strict=True, reason="sync DB calls inside the async SSE generator")
 def test_event_stream_does_not_block_the_event_loop(db, slow_db):
     from services.api.main import investigation_events
 

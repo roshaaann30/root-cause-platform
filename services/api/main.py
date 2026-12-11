@@ -701,28 +701,41 @@ def get_investigation(inv_id: int, db: Session = Depends(get_db)):
     return {**ser.investigation(inv), "patches": [ser.patch(p) for p in patches]}
 
 
+def _poll_steps(inv_id: int, after_seq: int) -> tuple[list[dict[str, Any]], str | None]:
+    """One synchronous poll: new steps after ``after_seq`` and the terminal status, if any.
+    Runs in a worker thread (see ``investigation_events``), never on the event loop."""
+    with SessionLocal() as s:
+        steps = s.scalars(
+            select(InvestigationStep)
+            .where(InvestigationStep.investigation_id == inv_id, InvestigationStep.seq > after_seq)
+            .order_by(InvestigationStep.seq)
+            .limit(200)
+        ).all()
+        status = s.scalar(select(Investigation.status).where(Investigation.id == inv_id))
+        terminal = "missing" if status is None else status if status in ("completed", "failed") else None
+        return [ser.step(st) for st in steps], terminal
+
+
 @api.get("/api/investigations/{inv_id}/events")
 async def investigation_events(inv_id: int, request: Request):
-    """Server-sent events: one event per investigation step, then a final 'done' event."""
+    """Server-sent events: one event per investigation step, then a final 'done' event.
+
+    The database is polled through ``asyncio.to_thread``: SQLAlchemy sessions here are synchronous, and
+    calling them directly in this async generator would block the event loop (and every other request on
+    this worker) for the duration of each query."""
 
     async def gen():
         last = 0
         while True:
             if await request.is_disconnected():
                 return
-            with SessionLocal() as s:
-                steps = s.scalars(
-                    select(InvestigationStep)
-                    .where(InvestigationStep.investigation_id == inv_id, InvestigationStep.seq > last)
-                    .order_by(InvestigationStep.seq)
-                ).all()
-                inv = s.get(Investigation, inv_id)
-                for st in steps:
-                    last = st.seq
-                    yield {"event": "step", "data": json.dumps(ser.step(st), default=str)}
-                if inv is None or inv.status in ("completed", "failed"):
-                    yield {"event": "done", "data": json.dumps({"status": inv.status if inv else "missing"})}
-                    return
+            steps, terminal = await asyncio.to_thread(_poll_steps, inv_id, last)
+            for st in steps:
+                last = st["seq"]
+                yield {"event": "step", "data": json.dumps(st, default=str)}
+            if terminal is not None and len(steps) < 200:
+                yield {"event": "done", "data": json.dumps({"status": terminal})}
+                return
             await asyncio.sleep(0.5)
 
     return EventSourceResponse(gen())
