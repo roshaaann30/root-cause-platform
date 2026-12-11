@@ -39,6 +39,8 @@ import sys
 import time
 import uuid
 from abc import ABC, abstractmethod
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -81,6 +83,23 @@ class ExecResult:
     output: str
     duration_s: float
     timed_out: bool
+
+
+# The only directories of a workspace that code under test may write to. Everything else in the tree is
+# mounted read-only, so the code being judged cannot rewrite itself, the tests, or anything a later step
+# reads (the diff a reviewer approves is exactly the code that ran).
+WRITABLE_DIRS = (".tmp", ".reports", ".state", ".ipc")
+
+
+@dataclass
+class Prepared:
+    """A fully built sandbox invocation: argv for Popen plus a cleanup callback."""
+
+    argv: list[str]
+    preexec: Callable[[], None] | None
+    env: dict[str, str]
+    cwd: Path | None = None
+    cleanup: Callable[[], None] = lambda: None
 
 
 @dataclass(frozen=True)
@@ -158,8 +177,59 @@ class SandboxBackend(ABC):
     def release(self, path: Path) -> None:
         shutil.rmtree(path, ignore_errors=True)
 
+    def sandbox_path(self, workdir: Path, rel: str) -> str:
+        """Path of ``workdir/rel`` as seen by the process inside the sandbox."""
+        return str(workdir / rel)
+
+    def _writable(self, workdir: Path) -> list[Path]:
+        dirs = [workdir / d for d in WRITABLE_DIRS]
+        for d in dirs:
+            if d.is_symlink():
+                raise SandboxEnvironmentError(f"{d} is a symlink")
+            d.mkdir(exist_ok=True)
+        return dirs
+
     @abstractmethod
-    def run(self, workdir: Path, cmd: list[str], timeout: int | None = None) -> ExecResult: ...
+    def _prepare(self, workdir: Path, cmd: list[str]) -> Prepared: ...
+
+    def run(self, workdir: Path, cmd: list[str], timeout: int | None = None) -> ExecResult:
+        prep = self._prepare(workdir, cmd)
+        try:
+            return _run(prep, timeout or self.settings.sandbox_timeout_seconds)
+        finally:
+            prep.cleanup()
+
+    @contextmanager
+    def serve(self, workdir: Path, cmd: list[str], timeout: int | None = None) -> Iterator[subprocess.Popen]:
+        """Start ``cmd`` in the sandbox and keep it running for the duration of the ``with`` block.
+
+        Used for out-of-process validation: the patched service runs here while the trusted side talks
+        to it. The whole process group is killed on exit and after ``timeout`` seconds at the latest."""
+        prep = self._prepare(workdir, cmd)
+        proc = subprocess.Popen(  # nosec B603 - argv built by the backend, never by a shell string from input
+            prep.argv,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            stdin=subprocess.DEVNULL,
+            preexec_fn=prep.preexec,
+            cwd=prep.cwd,
+            env=prep.env,
+        )
+        import threading
+
+        killer = threading.Timer(timeout or self.settings.sandbox_timeout_seconds, _killpg, (proc,))
+        killer.daemon = True
+        killer.start()
+        try:
+            yield proc
+        finally:
+            killer.cancel()
+            _killpg(proc)
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:  # pragma: no cover - SIGKILL to the group cannot be ignored
+                log.error("sandbox process %s did not exit after SIGKILL", proc.pid)
+            prep.cleanup()
 
     def preflight(self) -> dict[str, object]:
         """Verify, from inside the sandbox, that the expected interpreter and modules are present."""
@@ -208,23 +278,27 @@ def _limits(settings: Settings):
     return apply
 
 
-def _run(
-    cmd: list[str], timeout: int, preexec, cwd: Path | None = None, env: dict[str, str] | None = None
-) -> ExecResult:
+def _killpg(proc: subprocess.Popen) -> None:
+    with suppress(ProcessLookupError, PermissionError):
+        os.killpg(proc.pid, signal.SIGKILL)
+
+
+def _run(prep: Prepared, timeout: int) -> ExecResult:
     started = time.monotonic()
-    proc = subprocess.Popen(
-        cmd,
+    proc = subprocess.Popen(  # nosec B603 - argv built by the backend
+        prep.argv,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        preexec_fn=preexec,
-        cwd=cwd,
-        env=env or SAFE_ENV,
+        stdin=subprocess.DEVNULL,
+        preexec_fn=prep.preexec,
+        cwd=prep.cwd,
+        env=prep.env,
     )
     try:
         out, _ = proc.communicate(timeout=timeout)
         timed_out = False
     except subprocess.TimeoutExpired:
-        os.killpg(proc.pid, signal.SIGKILL)
+        _killpg(proc)
         out, _ = proc.communicate()
         timed_out = True
     return ExecResult(
@@ -285,8 +359,9 @@ class NamespaceSandbox(SandboxBackend):
             os.chown(path, NOBODY, NOBODY)
         return path
 
-    def _mount_script(self, stage: Path) -> tuple[str, list[str]]:
-        """Shell fragment that hides host dirs and re-exposes the interpreter prefixes read-only."""
+    def _mount_script(self, stage: Path, workdir: Path, writable: list[Path]) -> tuple[str, list[str]]:
+        """Shell fragment that hides host dirs, re-exposes the interpreter prefixes read-only and makes
+        the workspace read-only except for its scratch directories."""
         hidden = _hidden_dirs(self.settings)
         if _under(str(self.root), hidden):
             raise SandboxEnvironmentError(f"sandbox root {self.root} must not be inside a masked directory")
@@ -304,62 +379,67 @@ class NamespaceSandbox(SandboxBackend):
                 f"mount -o remount,bind,ro {_q(target)}",
                 f"umount {_q(src)}",
             ]
+        # scratch dirs become their own (writable) mounts first; the recursive bind of the workspace
+        # carries them along, and only the workspace's top mount is then remounted read-only
+        steps += [f"mount --bind {_q(str(d))} {_q(str(d))}" for d in writable]
+        w = _q(str(workdir))
+        steps += [f"mount --rbind {w} {w}", f"mount -o remount,bind,ro {w}"]
         return " && ".join(steps), expose
 
-    def run(self, workdir: Path, cmd: list[str], timeout: int | None = None) -> ExecResult:
+    def _prepare(self, workdir: Path, cmd: list[str]) -> Prepared:
+        writable = self._writable(workdir)
         if not self.rootless:
             for root, dirs, files in os.walk(workdir):
                 for name in dirs + files:
                     os.lchown(os.path.join(root, name), NOBODY, NOBODY)
-        (workdir / ".tmp").mkdir(exist_ok=True)
-        if not self.rootless:
-            os.chown(workdir / ".tmp", NOBODY, NOBODY)
         stage = self.root / f".stage-{uuid.uuid4().hex[:12]}"
         stage.mkdir(mode=0o700)
         try:
-            mounts, expose = self._mount_script(stage)
+            mounts, expose = self._mount_script(stage, workdir, writable)
             for i in range(len(expose)):
                 (stage / str(i)).mkdir()
-            env_vars = {
-                **SAFE_ENV,
-                "PATH": f"{Path(self.python).parent}:{SAFE_ENV['PATH']}",
-                "HOME": str(workdir),
-                "TMPDIR": str(workdir / ".tmp"),
-                "SHOPAPP_STATE_DIR": str(workdir / ".state"),
-            }
-            env = " ".join(f"{k}={_q(v)}" for k, v in env_vars.items())
-            inner = " ".join(_q(c) for c in cmd)
-            if self.rootless:
-                # inner user namespace: unprivileged uid, mounts from the outer namespace are locked
-                drop = (
-                    f"exec unshare --user --mount --map-user={NOBODY} --map-group={NOBODY} "
-                    f"setpriv --no-new-privs env -i {env} {inner}"
-                )
-                outer = [
-                    "unshare",
-                    "--user",
-                    "--map-root-user",
-                    "--net",
-                    "--pid",
-                    "--mount",
-                    "--fork",
-                    "--mount-proc",
-                    "--kill-child",
-                ]
-            else:
-                drop = (
-                    f"exec setpriv --reuid={NOBODY} --regid={NOBODY} --clear-groups --no-new-privs "
-                    f"env -i {env} {inner}"
-                )
-                outer = ["unshare", "--net", "--pid", "--mount", "--fork", "--mount-proc", "--kill-child"]
-            script = f"{mounts} && cd {_q(str(workdir))} && {drop}"
-            return _run(
-                [*outer, "sh", "-c", script],
-                timeout or self.settings.sandbox_timeout_seconds,
-                _limits(self.settings),
-            )
-        finally:
+        except BaseException:
             shutil.rmtree(stage, ignore_errors=True)
+            raise
+        env_vars = {
+            **SAFE_ENV,
+            "PATH": f"{Path(self.python).parent}:{SAFE_ENV['PATH']}",
+            "HOME": str(workdir / ".tmp"),
+            "TMPDIR": str(workdir / ".tmp"),
+            "SHOPAPP_STATE_DIR": str(workdir / ".state"),
+        }
+        env = " ".join(f"{k}={_q(v)}" for k, v in env_vars.items())
+        inner = " ".join(_q(c) for c in cmd)
+        if self.rootless:
+            # inner user namespace: unprivileged uid, mounts from the outer namespace are locked
+            drop = (
+                f"exec unshare --user --mount --map-user={NOBODY} --map-group={NOBODY} "
+                f"setpriv --no-new-privs env -i {env} {inner}"
+            )
+            outer = [
+                "unshare",
+                "--user",
+                "--map-root-user",
+                "--net",
+                "--pid",
+                "--mount",
+                "--fork",
+                "--mount-proc",
+                "--kill-child",
+            ]
+        else:
+            drop = (
+                f"exec setpriv --reuid={NOBODY} --regid={NOBODY} --clear-groups --no-new-privs "
+                f"env -i {env} {inner}"
+            )
+            outer = ["unshare", "--net", "--pid", "--mount", "--fork", "--mount-proc", "--kill-child"]
+        script = f"{mounts} && cd {_q(str(workdir))} && {drop}"
+        return Prepared(
+            [*outer, "sh", "-c", script],
+            _limits(self.settings),
+            dict(SAFE_ENV),
+            cleanup=lambda: shutil.rmtree(stage, ignore_errors=True),
+        )
 
 
 class DockerSandbox(SandboxBackend):
@@ -377,14 +457,22 @@ class DockerSandbox(SandboxBackend):
         r = subprocess.run(["docker", "image", "inspect", image], capture_output=True)
         return r.returncode == 0
 
-    def run(self, workdir: Path, cmd: list[str], timeout: int | None = None) -> ExecResult:
+    def sandbox_path(self, workdir: Path, rel: str) -> str:
+        return f"/work/{rel}"
+
+    def docker_argv(self, workdir: Path, cmd: list[str]) -> list[str]:
+        writable = self._writable(workdir)
         if os.geteuid() == 0:
             for root, dirs, files in os.walk(workdir):
                 for name in [*dirs, *files, ""]:
                     os.lchown(os.path.join(root, name), NOBODY, NOBODY)
         else:  # cannot chown: the random, unlisted workspace name inside the 0711 root is the protection
-            os.chmod(workdir, 0o777)  # nosec B103 - per-run directory, parent is traverse-only
-        full = [
+            for d in writable:
+                os.chmod(d, 0o777)  # nosec B103 - per-run scratch directory, parent is traverse-only
+        mounts = ["-v", f"{workdir}:/work:ro"]
+        for d in writable:
+            mounts += ["-v", f"{d}:/work/{d.name}:rw"]
+        return [
             "docker",
             "run",
             "--rm",
@@ -404,17 +492,22 @@ class DockerSandbox(SandboxBackend):
             "--user",
             f"{NOBODY}:{NOBODY}",
             "--tmpfs",
-            "/tmp:rw,size=256m",  # nosec B108 - private tmpfs inside the container "-e", "HOME=/work", "-e", "SHOPAPP_TELEMETRY=0",
+            "/tmp:rw,size=256m",  # nosec B108 - private tmpfs inside the container
+            "-e",
+            "HOME=/work/.tmp",
+            "-e",
+            "SHOPAPP_TELEMETRY=0",
             "-e",
             "SHOPAPP_STATE_DIR=/work/.state",
-            "-v",
-            f"{workdir}:/work:rw",
+            *mounts,
             "-w",
             "/work",
             self.settings.sandbox_docker_image,
             *cmd,
         ]
-        return _run(full, timeout or self.settings.sandbox_timeout_seconds, os.setsid)
+
+    def _prepare(self, workdir: Path, cmd: list[str]) -> Prepared:
+        return Prepared(self.docker_argv(workdir, cmd), os.setsid, dict(SAFE_ENV))
 
 
 class WeakSubprocessSandbox(SandboxBackend):
@@ -435,15 +528,14 @@ class WeakSubprocessSandbox(SandboxBackend):
     def expected_version(self) -> str | None:
         return self.interp.version
 
-    def run(self, workdir: Path, cmd: list[str], timeout: int | None = None) -> ExecResult:
-        env = {**SAFE_ENV, "PATH": f"{Path(self.python).parent}:{SAFE_ENV['PATH']}"}
-        return _run(
-            cmd,
-            timeout or self.settings.sandbox_timeout_seconds,
-            _limits(self.settings),
-            cwd=workdir,
-            env=env,
-        )
+    def _prepare(self, workdir: Path, cmd: list[str]) -> Prepared:
+        self._writable(workdir)
+        env = {
+            **SAFE_ENV,
+            "PATH": f"{Path(self.python).parent}:{SAFE_ENV['PATH']}",
+            "SHOPAPP_STATE_DIR": str(workdir / ".state"),
+        }
+        return Prepared(cmd, _limits(self.settings), env, cwd=workdir)
 
 
 def select_backend(settings: Settings | None = None) -> SandboxBackend:
