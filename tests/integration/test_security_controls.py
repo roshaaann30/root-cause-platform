@@ -30,7 +30,6 @@ def _diff(repo, *args):
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout
 
 
-@pytest.mark.xfail(strict=True, reason="no oracle protects SEC-88; the full revert verifies")
 def test_full_revert_that_removes_the_control_is_rejected(sec88_repo):
     repo, bad = sec88_repo
     revert = _diff(repo, "diff", bad, f"{bad}^", "--", "shopapp/payments/pricing.py")

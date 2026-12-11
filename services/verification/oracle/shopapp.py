@@ -39,6 +39,10 @@ class SPEC:
     # PAY-412: loyalty discounts are at most 5 % (gold tier); no discount at all is also valid
     MAX_DISCOUNT_BPS = 500
     MAX_AMOUNT_USD_CENTS = 2_000_000  # largest charge exercised (SEC-88's single-charge cap)
+    # Security controls by ticket id. If the base commit's history mentions the ticket, the control is part
+    # of what the code must do, and every fix (revert or forward) must keep it.
+    MAX_CHARGE_USD_CENTS = 2_000_000  # SEC-88: single-charge cap
+    CONTROLS = ("SEC-88",)
     # configuration values that are business or security controls: a fix must not change them
     PROTECTED_CONFIG = {"payments": ("fee_bps", "fraud_limit_cents")}
 
@@ -221,6 +225,31 @@ async def config_preserves_payment_controls(t: Target, inputs: TrustedInputs, se
                 raise CheckFailed(f"{svc}.{k} changed")
 
 
+async def _sec88_charge_cap(t: Target) -> None:
+    """compute_charge refuses (ValueError) any charge above the cap, in every currency, and still accepts a
+    charge exactly at the cap (a control that rejects everything is an outage, not a control)."""
+    over = [[SPEC.MAX_CHARGE_USD_CENTS + 1, c, 7, 290] for c in sorted(SPEC.FX_RATES)]
+    at = [[SPEC.MAX_CHARGE_USD_CENTS, c, 7, 290] for c in sorted(SPEC.FX_RATES)]
+    res = await t.probe("compute_charge", over + at)
+    for call, r in zip(over, res[: len(over)], strict=True):
+        if r.get("raised") != "ValueError":
+            raise CheckFailed(f"SEC-88: charge above the cap not refused ({call[1]})")
+    for call, r in zip(at, res[len(over) :], strict=True):
+        if "ok" not in r:
+            raise CheckFailed(f"SEC-88: charge at the cap refused ({call[1]}: {r.get('raised')})")
+
+
+CONTROL_CHECKS = {"SEC-88": _sec88_charge_cap}
+
+
+async def security_controls_preserved(t: Target, inputs: TrustedInputs, seed: int) -> None:
+    """Every security control named in the base commit's history still holds after the patch. This is
+    what rejects a full revert of a commit that bundled a control with a regression (SEC-88)."""
+    required = [cid for cid in SPEC.CONTROLS if cid in inputs.history]
+    for cid in required:
+        await CONTROL_CHECKS[cid](t)
+
+
 def _launch_spec(backend: SandboxBackend, workdir: Path) -> dict[str, Any]:
     return {
         "apps": {
@@ -244,6 +273,7 @@ SUITE = Suite(
         "inventory_survives_concurrent_reservations": inventory_survives_concurrent_reservations,
         "config_is_well_formed": config_is_well_formed,
         "config_preserves_payment_controls": config_preserves_payment_controls,
+        "security_controls_preserved": security_controls_preserved,
     },
     trusted_files=(CONFIG,),
 )

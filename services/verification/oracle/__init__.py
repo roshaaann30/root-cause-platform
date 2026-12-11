@@ -61,6 +61,9 @@ class TrustedInputs:
 
     baseline_files: dict[str, bytes]
     patched_files: dict[str, bytes]
+    # commit messages reachable from the base commit (newest first): the trusted record of which security
+    # controls (by ticket id) the code under review is supposed to contain
+    history: str = ""
 
 
 @dataclass

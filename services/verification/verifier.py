@@ -256,7 +256,13 @@ def read_trusted_inputs(base: Trees, patched: Trees) -> oracle.TrustedInputs | N
             files_p[rel] = oracle.read_trusted_file(p, rel)
         except oracle.OracleError:
             files_p[rel] = b""  # missing/replaced by a symlink in the patched tree: checks will fail
-    return oracle.TrustedInputs(files_b, files_p)
+    log = subprocess.run(
+        ["git", "-C", str(base.repo), "log", "--format=%B", "-n", "500", base.commit],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    return oracle.TrustedInputs(files_b, files_p, history=log)
 
 
 def _summ(results: dict[str, SuiteResult]) -> dict[str, Any]:
