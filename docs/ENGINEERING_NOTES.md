@@ -43,9 +43,13 @@ An audit found 20 defects, three of them reproduced as failing tests. The ones t
 
 ## Open items (not done, and why)
 
-* ~~CI security gate red~~ **fixed**: `orjson` (pulled in by `langgraph`) had four advisories with no fixed release.
-  Instead of suppressing them, LangGraph was replaced by a 90-line state machine (`services/investigation/workflow.py`);
-  langgraph, langgraph-sdk, langsmith and orjson left the dependency tree and `pip-audit` is clean.
-* **Not run here**: the compose stack (no registry access), the LLM agent evaluation (needs an API key), RCAEval
-  (data host unreachable). Harnesses are ready and documented.
+* **Forward-fix search does not generalize** beyond its five operators (held-out mutants: 1/20, 0/19 outside the
+  operator set; [HELDOUT_FAULTS](HELDOUT_FAULTS.md)). Next step: an LLM or a larger search as the candidate
+  generator, behind the same verifier.
+* **Deploys that crash at startup** abort the live harness instead of opening an incident (5/20 held-out mutants).
+* **Compose smoke and container image build** had never run on GitHub (they were skipped behind the failing security
+  job); first runs happen after the push. The image installs CUDA torch for a CPU-only service; switching to the
+  CPU wheel index needs `download.pytorch.org`, unreachable from the build environment.
+* **LLM agent comparison** not run (no API credits); rule-based baseline on the same subset is measured.
+* **RCAEval mapping sensitivity** is pre-registered and ready ([SENSITIVITY_PROTOCOL](SENSITIVITY_PROTOCOL.md)), not run.
 * **One load-test run per side**: tail-latency differences are within noise.
