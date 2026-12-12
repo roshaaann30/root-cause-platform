@@ -29,11 +29,16 @@ RUN apt-get update \
       git=1:2.39.5-0+deb12u3 util-linux=2.38.1-5+deb12u4 tini=0.19.0-1+b3 \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --system --gid 10001 rcp \
- && useradd --system --uid 10001 --gid rcp --home-dir /var/lib/rcp --shell /usr/sbin/nologin rcp \
- && mkdir -p /var/lib/rcp/data /var/lib/rcp/models /var/tmp/rcp-sandbox \
- && chown -R rcp:rcp /var/lib/rcp /var/tmp/rcp-sandbox
+ && groupadd --system --gid 10003 rcpshare \
+ && useradd --system --uid 10001 --gid rcp --groups rcpshare --home-dir /var/lib/rcp --shell /usr/sbin/nologin rcp \
+ && mkdir -p /var/lib/rcp/data /var/lib/rcp/models /var/tmp/rcp-sandbox /telemetry /runtime \
+ && chown -R rcp:rcp /var/lib/rcp /var/tmp/rcp-sandbox \
+ && chown root:rcpshare /telemetry /runtime && chmod 2775 /telemetry /runtime
 COPY --from=deps /opt/venv /opt/venv
 WORKDIR /app
+# /telemetry and /runtime are volumes shared with the shop services (uid 10002): owned by the shared
+# group 10003, setgid, group-writable, identical in both images so a fresh volume gets the same
+# ownership whichever container mounts it first.
 # source is owned by root and not writable by the service user
 COPY pyproject.toml README.md alembic.ini ./
 COPY alembic alembic
