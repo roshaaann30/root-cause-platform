@@ -5,26 +5,28 @@
 # * the rootfs can be mounted read-only: writable state lives in /var/lib/rcp (volume) and tmpfs
 # Base images: pin by digest in production (e.g. via Renovate); tags are used here because the build
 # environment that produced this file could not reach a registry to resolve digests.
-ARG PYTHON_IMAGE=python:3.12-slim-bookworm
-ARG NODE_IMAGE=node:22-bookworm-slim
 
-FROM ${NODE_IMAGE} AS dashboard
+FROM node:22-bookworm-slim AS dashboard
 WORKDIR /src/dashboard
 COPY dashboard/package.json dashboard/package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY dashboard/ ./
 RUN npm run build
 
-FROM ${PYTHON_IMAGE} AS deps
+FROM python:3.12-slim-bookworm AS deps
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 COPY requirements/platform.txt /tmp/platform.txt
 RUN python -m venv /opt/venv \
  && /opt/venv/bin/pip install --require-hashes --no-deps -r /tmp/platform.txt
 
-FROM ${PYTHON_IMAGE} AS runtime
+FROM python:3.12-slim-bookworm AS runtime
 # git: staging branches + patch application; util-linux: unshare/setpriv for the sandbox; tini: PID 1
+# Exact Debian versions (hadolint DL3008), taken from the CI build log of 2026-12-12. When the base image
+# moves to a newer point release and a version disappears from the mirror, the build fails loudly: update
+# the pins from a fresh build log (`Setting up <pkg> (<version>)`).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends git util-linux tini \
+ && apt-get install -y --no-install-recommends \
+      git=1:2.39.5-0+deb12u3 util-linux=2.38.1-5+deb12u4 tini=0.19.0-1+b3 \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --system --gid 10001 rcp \
  && useradd --system --uid 10001 --gid rcp --home-dir /var/lib/rcp --shell /usr/sbin/nologin rcp \

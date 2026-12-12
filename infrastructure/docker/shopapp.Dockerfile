@@ -1,7 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # One image for all five shopapp services; SERVICE selects which one runs.
-ARG PYTHON_IMAGE=python:3.12-slim-bookworm
-FROM ${PYTHON_IMAGE}
+FROM python:3.12-slim-bookworm
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 COPY requirements/shopapp.txt /tmp/shopapp.txt
 RUN pip install --require-hashes --no-deps -r /tmp/shopapp.txt && rm /tmp/shopapp.txt \
