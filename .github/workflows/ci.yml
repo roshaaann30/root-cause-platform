@@ -165,6 +165,7 @@ jobs:
         run: |
           docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges \
             --security-opt seccomp=infrastructure/docker/seccomp-worker.json --security-opt apparmor=unconfined \
+            --security-opt systempaths=unconfined \
             --tmpfs /tmp --tmpfs /var/tmp/rcp-sandbox:uid=10001,gid=10001,mode=0700 \
             --entrypoint python rcp-platform:ci -c \
             "from services.verification.sandbox import NamespaceSandbox; from rcp.config import get_settings; \
