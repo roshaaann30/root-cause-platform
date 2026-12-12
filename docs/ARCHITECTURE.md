@@ -19,7 +19,7 @@ flowchart LR
   DET --> LOC[Localization: GraphSAGE / GAT / heuristics] --> PG
   API[FastAPI + SSE] -- enqueue --> Q[(jobs table: durable queue)]
   Q -- claim / lease / heartbeat --> W[rcp worker processes]
-  W --> AG[LangGraph agent + evidence ledger]
+  W --> AG[Agent workflow + evidence ledger]
   AG -- read-only tools --> PG
   AG -- read_source / diffs --> GIT
   AG --> PATCH[Patch candidates] --> SBX[Sandbox verifier: tests + static analysis + hidden checks]
@@ -36,7 +36,7 @@ flowchart LR
 | Ingestion | `services/ingestion` | Parses spans (re-parenting through dropped framework spans), structured and unstructured logs, process samples, deployments, git commits/diffs → normalized tables; aggregates 5 s per-service windows; discovers the dependency graph from CLIENT spans. |
 | Detection | `services/detection`, `ml/baselines/detectors.py` | Streaming detectors (robust z-score, p95 latency ratio, binomial error-rate test, Isolation Forest) with thresholds calibrated offline; incident grouping, severity, anomaly persistence. |
 | Localization | `ml/gnn`, `ml/baselines/localization.py` | GraphSAGE, GAT and MLP rankers trained on simulated incidents; statistical and graph heuristics as baselines. All results are stored per incident. |
-| Investigation agent | `services/investigation` | LangGraph state machine, 11 read-only tools, evidence ledger + validator, provider abstraction (Anthropic, OpenAI, offline investigator), patch generation, token accounting. |
+| Investigation agent | `services/investigation` | Small in-house state machine (`workflow.py`, replaced LangGraph), 11 read-only tools, evidence ledger + validator, provider abstraction (Anthropic, OpenAI, offline investigator), patch generation, token accounting. |
 | Verification | `services/verification` | Policy check, `git apply --check`, isolated baseline vs patched test runs with a validated interpreter, static analysis of added lines, hidden behavioural checks run outside pytest, verdict, human approval → staging branch. See [SANDBOX_DESIGN.md](SANDBOX_DESIGN.md). |
 | Job queue + workers | `rcp/jobs.py`, `services/worker.py` | Durable PostgreSQL queue (leases, heartbeats, retries with backoff, idempotency keys); `rcp worker` processes run investigations, re-verifications and partition maintenance. |
 | Security | `rcp/security.py`, `services/api/auth.py` | Accounts (scrypt), opaque revocable tokens, viewer/reviewer/admin RBAC, CSRF protection for cookie sessions, hash-chained append-only audit log. See [SECURITY.md](SECURITY.md). |

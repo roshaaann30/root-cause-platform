@@ -43,8 +43,9 @@ An audit found 20 defects, three of them reproduced as failing tests. The ones t
 
 ## Open items (not done, and why)
 
-* **CI security gate is red**: `orjson` (pulled in by `langgraph`) has four advisories with no fixed release. Whether
-  to accept them is the maintainer's call (see the report of this pass); the gate was not changed.
+* ~~CI security gate red~~ **fixed**: `orjson` (pulled in by `langgraph`) had four advisories with no fixed release.
+  Instead of suppressing them, LangGraph was replaced by a 90-line state machine (`services/investigation/workflow.py`);
+  langgraph, langgraph-sdk, langsmith and orjson left the dependency tree and `pip-audit` is clean.
 * **Not run here**: the compose stack (no registry access), the LLM agent evaluation (needs an API key), RCAEval
   (data host unreachable). Harnesses are ready and documented.
 * **One load-test run per side**: tail-latency differences are within noise.

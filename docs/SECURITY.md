@@ -105,7 +105,7 @@ Previously the API container ran as root with `CAP_SYS_ADMIN`, `seccomp:unconfin
 | npm vulnerabilities | `npm audit`: **0** | fails on high+ |
 | SAST | Bandit: **0 high**, 4 medium (all reviewed false positives: parameterized SQL with generated placeholders, fixed table identifiers, demo bind address, `/tmp` literal in the mask list), 75 low (`reports/security/bandit.json`); CodeQL in CI | Bandit fails on high; CodeQL |
 | Secrets | detect-secrets: no live secrets; findings are hashes, test fixtures and the CI-only Postgres password. One real finding fixed: a default DB URL with a password in `rcp/config.py` | gitleaks over full history |
-| Licenses | No GPL/AGPL in the runtime set; LGPL-3.0 (psycopg, used as an imported library), MPL-2.0 (certifi, orjson, pathspec, tqdm; unmodified). `cuda-toolkit` (NVIDIA license) arrives only because PyPI's default torch wheel is the CUDA build — see DEPLOYMENT.md | fails on GPL/AGPL |
+| Licenses | No GPL/AGPL in the runtime set; LGPL-3.0 (psycopg, used as an imported library), MPL-2.0 (certifi, pathspec, tqdm; unmodified). `cuda-toolkit` (NVIDIA license) arrives only because PyPI's default torch wheel is the CUDA build — see DEPLOYMENT.md | fails on GPL/AGPL |
 | Dockerfile lint | not run locally (downloading the hadolint binary was not permitted in the build environment) | hadolint |
 | Image scan, SBOM | not run locally (no registry access to pull base images) | Trivy (fails on fixable HIGH/CRITICAL), SPDX SBOM via syft |
 | Signing + provenance | — | tags only: GHCR push with BuildKit provenance (`mode=max`) and SBOM attestations, keyless cosign signature by digest, then `cosign verify` against the workflow identity. **Configured, not executed** |

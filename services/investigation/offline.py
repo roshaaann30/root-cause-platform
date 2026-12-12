@@ -1,7 +1,7 @@
 """Deterministic offline investigator and patcher (no LLM / no API key required).
 
 This is *not* a mock that returns canned answers: it is a rule-based investigation policy that
-drives the same tools, through the same LangGraph loop, and must pass the same evidence
+drives the same tools, through the same workflow loop, and must pass the same evidence
 validator and sandbox verification as an LLM. It fuses four independent signals:
 
 1. learned/heuristic localization rankings,
