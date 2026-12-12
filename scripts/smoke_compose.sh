@@ -30,8 +30,17 @@ $COMPOSE build api
 echo "[smoke] database, then migrations as an explicit one-shot step"
 $COMPOSE up -d --wait --wait-timeout 120 postgres
 $COMPOSE run --rm migrate
-echo "[smoke] api and worker (waits for the api health check; the worker has none)"
-$COMPOSE up -d --no-deps --wait --wait-timeout 300 api worker
+echo "[smoke] api (waits for its health check)"
+$COMPOSE up -d --no-deps --wait --wait-timeout 300 api
+# the worker's health check is disabled on purpose, and 'up --wait' treats a service without one as an
+# error, so start it without --wait and wait for its own start-up log line instead
+echo "[smoke] worker (waits for 'worker started' in its log)"
+$COMPOSE up -d --no-deps worker
+for _ in $(seq 1 60); do
+  if $COMPOSE logs worker 2>/dev/null | grep -q '"worker started"'; then break; fi
+  sleep 2
+done
+$COMPOSE logs worker | grep -q '"worker started"' || { echo "[smoke] worker did not start"; exit 1; }
 
 echo "[smoke] create a reviewer account"
 printf '%s\n' "$SMOKE_PW" | $COMPOSE exec -T api python -m rcp.cli users create smoke-reviewer --role reviewer --password-stdin
