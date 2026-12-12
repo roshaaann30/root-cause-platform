@@ -1,4 +1,4 @@
-"""LangGraph investigation workflow.
+"""Investigation workflow (a small state machine, see ``workflow.py``).
 
     bootstrap -> agent <-> tools -> validate --(invalid, retries left)--> agent
                                        |
@@ -21,7 +21,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, TypedDict
 
-from langgraph.graph import END, StateGraph
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
@@ -34,6 +33,7 @@ from services.investigation.offline import OfflineInvestigator, OfflinePatcher
 from services.investigation.providers import AnthropicProvider, LLMProvider, OpenAIProvider
 from services.investigation.schemas import PatchProposal, RootCauseReport
 from services.investigation.tools import TOOL_SPECS, InvestigationTools
+from services.investigation.workflow import END, Workflow
 from services.verification.sandbox import SandboxUnavailable, select_backend
 from services.verification.verifier import apply_patch, policy_violations, snapshot, verify
 
@@ -489,7 +489,7 @@ class InvestigationRunner:
 
     # ------------------------------------------------------------------------- graph --
     def build(self):
-        g = StateGraph(State)
+        g = Workflow()
         g.add_node("bootstrap", self.bootstrap)
         g.add_node("agent", self.agent)
         g.add_node("tools", self.run_tools)

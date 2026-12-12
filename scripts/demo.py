@@ -64,7 +64,7 @@ def main() -> int:
             top = ", ".join(f"{r['service']}={r['score']:.3f}" for r in lr.ranking[:3])
             print(f"     {lr.method:24s} {top}")
 
-    stage(7, "Running the investigation agent (LangGraph) with evidence grounding")
+    stage(7, "Running the investigation agent with evidence grounding")
     inv_id = investigate(inc_id)
     with session_scope() as db:
         inv = db.get(Investigation, inv_id)

@@ -55,3 +55,18 @@ def test_case_is_ranked_and_the_injected_service_found(case_dir):
     r = rank_case(case_dir)
     assert r["root"] == "checkoutservice" and r["graph_edges"] > 0
     assert r["ranks"]["zscore_sum"] == 1
+
+
+def test_mapping_variants_change_only_what_they_claim(case_dir):
+    df = read_case(case_dir).metrics
+    base = to_service_windows(df, variant="baseline")
+    tails = to_service_windows(df, variant="p50_tails")
+    assert (tails["latency_p95_ms"] == tails["latency_p50_ms"]).all()
+    assert (tails["cpu_percent"] == base["cpu_percent"]).all()
+    assert (to_service_windows(df, variant="no_errors")["error_count"] == 0).all()
+    from ml.external.rcaeval import graph_for
+
+    assert graph_for("ob", SERVICES, variant="no_graph")[1].shape[1] == 0
+    assert graph_for("ob", SERVICES)[1].shape[1] > 0
+    with pytest.raises(ValueError):
+        to_service_windows(df, variant="tuned")

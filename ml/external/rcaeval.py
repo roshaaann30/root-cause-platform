@@ -108,8 +108,16 @@ def services_of(df: pd.DataFrame) -> list[str]:
     return sorted({c.rsplit("_", 1)[0] for c in df.columns if "_" in c} - IGNORED)
 
 
-def to_service_windows(df: pd.DataFrame, window_s: int = 5) -> pd.DataFrame:
+# Mapping variants for the pre-registered sensitivity analysis (docs/SENSITIVITY_PROTOCOL.md).
+VARIANTS = ("baseline", "p50_tails", "error_as_fraction", "no_errors", "no_graph")
+VARIANT = "baseline"
+
+
+def to_service_windows(df: pd.DataFrame, window_s: int = 5, variant: str | None = None) -> pd.DataFrame:
     """Wide per-second RCAEval metrics -> the long ``load_windows`` frame the detectors/models consume."""
+    variant = variant or VARIANT
+    if variant not in VARIANTS:
+        raise ValueError(f"unknown mapping variant {variant!r}")
     t = pd.to_numeric(df["time"])
     bucket = (t // window_s) * window_s
     rows = []
@@ -123,13 +131,21 @@ def to_service_windows(df: pd.DataFrame, window_s: int = 5) -> pd.DataFrame:
                 else pd.Series(np.nan, index=df.index)
             )
 
+        req = col("workload")
+        err = col("error")
+        if variant == "error_as_fraction":  # read _error as a fraction of requests, not a count per second
+            err = err * req
+        elif variant == "no_errors":
+            err = pd.Series(np.nan, index=df.index)
+        p50 = col("latency-50") * 1000.0
+        tail = p50 if variant == "p50_tails" else col("latency-90") * 1000.0
         g = pd.DataFrame(
             {
                 "b": bucket,
-                "req": col("workload"),
-                "err": col("error"),
-                "p50": col("latency-50") * 1000.0,
-                "p90": col("latency-90") * 1000.0,
+                "req": req,
+                "err": err,
+                "p50": p50,
+                "p90": tail,
                 "cpu": col("cpu"),
                 "mem": col("mem") / 2**20,
             }
@@ -157,9 +173,10 @@ def to_service_windows(df: pd.DataFrame, window_s: int = 5) -> pd.DataFrame:
     return out
 
 
-def graph_for(system: str, names: list[str]) -> tuple[list[str], np.ndarray]:
+def graph_for(system: str, names: list[str], variant: str | None = None) -> tuple[list[str], np.ndarray]:
     kinds = ["gateway" if n in GATEWAYS else "database" if n in DATABASES else "service" for n in names]
     idx = {n: i for i, n in enumerate(names)}
-    edges = [(idx[a], idx[b]) for a, b in TOPOLOGIES.get(system, []) if a in idx and b in idx]
+    topo = [] if (variant or VARIANT) == "no_graph" else TOPOLOGIES.get(system, [])
+    edges = [(idx[a], idx[b]) for a, b in topo if a in idx and b in idx]
     ei = np.array(edges, dtype=np.int64).T if edges else np.zeros((2, 0), dtype=np.int64)
     return kinds, ei

@@ -25,8 +25,13 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "[smoke] build and start (waits for health checks)"
-$COMPOSE up -d --build --wait --wait-timeout 300 postgres api worker
+echo "[smoke] build images"
+$COMPOSE build api
+echo "[smoke] database, then migrations as an explicit one-shot step"
+$COMPOSE up -d --wait --wait-timeout 120 postgres
+$COMPOSE run --rm migrate
+echo "[smoke] api and worker (waits for the api health check; the worker has none)"
+$COMPOSE up -d --no-deps --wait --wait-timeout 300 api worker
 
 echo "[smoke] create a reviewer account"
 printf '%s\n' "$SMOKE_PW" | $COMPOSE exec -T api python -m rcp.cli users create smoke-reviewer --role reviewer --password-stdin
