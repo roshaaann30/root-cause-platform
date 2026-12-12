@@ -78,6 +78,16 @@ def run(base: str, user: str, password: str, timeout_s: float) -> None:
     step("patch verified in the sandbox")
     verified = [p for p in inv["patches"] if p["status"] == "verified"]
     if not verified:
+        # say why, so a CI failure can be diagnosed from the log alone
+        for st in inv.get("steps", []):
+            print(f"  step {st['seq']} [{st['kind']}] {st['title']}", file=sys.stderr)
+        for p in inv["patches"]:
+            for v in p.get("verifications", []):
+                print(
+                    f"  patch {p['id']}: {v['status']} ({v.get('sandbox')}): {v.get('verdict_reason')}",
+                    file=sys.stderr,
+                )
+                print("    " + (v.get("log") or "")[-1500:].replace("\n", "\n    "), file=sys.stderr)
         raise SmokeFailed(f"no verified patch; statuses: {[p['status'] for p in inv['patches']]}")
     patch_id = verified[0]["id"]
 
