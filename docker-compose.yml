@@ -32,6 +32,7 @@ x-platform: &platform
     - rcpdata:/var/lib/rcp
     - telemetry:/telemetry
     - runtime:/runtime
+  group_add: ["10003"]  # shared group of the telemetry/runtime volumes (see the Dockerfiles)
   depends_on: { postgres: { condition: service_healthy } }
 
 x-shopapp: &shopapp
@@ -39,6 +40,7 @@ x-shopapp: &shopapp
   build: { context: ., dockerfile: infrastructure/docker/shopapp.Dockerfile }
   image: ${SHOPAPP_IMAGE:-rcp-shopapp:dev}
   volumes: [telemetry:/telemetry, runtime:/runtime]
+  group_add: ["10003"]
   networks: [shop]
   environment: &shopenv
     OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
