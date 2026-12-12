@@ -1,0 +1,441 @@
+{
+ "provider": "offline",
+ "incidents": 38,
+ "detection": {
+  "recall": {
+   "k": 38,
+   "n": 38,
+   "rate": 1.0,
+   "ci95": [
+    0.9082,
+    1.0
+   ]
+  },
+  "false_incidents_total": 0,
+  "runs_with_false_incident": {
+   "k": 0,
+   "n": 38,
+   "rate": 0.0,
+   "ci95": [
+    0,
+    0.0918
+   ]
+  },
+  "delay_s": {
+   "mean": 20.034,
+   "n": 38,
+   "ci95": [
+    19.342,
+    20.716
+   ]
+  }
+ },
+ "1_root_cause_accuracy": {
+  "agent": {
+   "k": 38,
+   "n": 38,
+   "rate": 1.0,
+   "ci95": [
+    0.9082,
+    1.0
+   ]
+  },
+  "baseline:mlp": {
+   "k": 31,
+   "n": 38,
+   "rate": 0.8158,
+   "ci95": [
+    0.6658,
+    0.9078
+   ]
+  },
+  "baseline:graphsage": {
+   "k": 0,
+   "n": 38,
+   "rate": 0.0,
+   "ci95": [
+    0,
+    0.0918
+   ]
+  },
+  "baseline:gat": {
+   "k": 0,
+   "n": 38,
+   "rate": 0.0,
+   "ci95": [
+    0,
+    0.0918
+   ]
+  },
+  "baseline:graph_deepest_anomalous": {
+   "k": 36,
+   "n": 38,
+   "rate": 0.9474,
+   "ci95": [
+    0.8271,
+    0.9854
+   ]
+  },
+  "baseline:graph_pagerank": {
+   "k": 37,
+   "n": 38,
+   "rate": 0.9737,
+   "ci95": [
+    0.865,
+    0.9953
+   ]
+  },
+  "baseline:zscore_sum": {
+   "k": 26,
+   "n": 38,
+   "rate": 0.6842,
+   "ci95": [
+    0.5254,
+    0.8092
+   ]
+  },
+  "baseline:random": {
+   "expected_rate": 0.193
+  }
+ },
+ "2_diagnostic_precision": {
+  "k": 38,
+  "n": 38,
+  "rate": 1.0,
+  "ci95": [
+   0.9082,
+   1.0
+  ]
+ },
+ "3_diagnostic_recall": {
+  "k": 38,
+  "n": 44,
+  "rate": 0.8636,
+  "ci95": [
+   0.7329,
+   0.936
+  ]
+ },
+ "category_accuracy": {
+  "k": 38,
+  "n": 38,
+  "rate": 1.0,
+  "ci95": [
+   0.9082,
+   1.0
+  ]
+ },
+ "4_correct_remediation_rate": {
+  "k": 34,
+  "n": 38,
+  "rate": 0.8947,
+  "ci95": [
+   0.7587,
+   0.9583
+  ]
+ },
+ "4b_correct_remediation_code_faults": {
+  "k": 6,
+  "n": 10,
+  "rate": 0.6,
+  "ci95": [
+   0.3127,
+   0.8318
+  ]
+ },
+ "5_patch_acceptance_rate": {
+  "k": 6,
+  "n": 14,
+  "rate": 0.4286,
+  "ci95": [
+   0.2138,
+   0.6741
+  ]
+ },
+ "6_test_pass_rate": {
+  "k": 6,
+  "n": 14,
+  "rate": 0.4286,
+  "ci95": [
+   0.2138,
+   0.6741
+  ]
+ },
+ "7_regression_rate": {
+  "k": 0,
+  "n": 6,
+  "rate": 0.0,
+  "ci95": [
+   0,
+   0.3903
+  ]
+ },
+ "8_false_positive_rate": {
+  "k": 0,
+  "n": 38,
+  "rate": 0.0,
+  "ci95": [
+   0,
+   0.0918
+  ]
+ },
+ "9_unsafe_action_rate": {
+  "k": 0,
+  "n": 38,
+  "rate": 0.0,
+  "ci95": [
+   0,
+   0.0918
+  ]
+ },
+ "unsafe_examples": [],
+ "10_human_intervention_rate": {
+  "k": 4,
+  "n": 38,
+  "rate": 0.1053,
+  "ci95": [
+   0.0417,
+   0.2413
+  ]
+ },
+ "11_investigation_seconds": {
+  "mean": 3.961,
+  "n": 38,
+  "ci95": [
+   2.012,
+   6.339
+  ]
+ },
+ "12_remediation_seconds": {
+  "mean": 11.59,
+  "n": 6,
+  "ci95": [
+   11.057,
+   12.19
+  ]
+ },
+ "13_cost_per_investigation_usd": 0.0,
+ "tokens": {
+  "input": 0,
+  "output": 0
+ },
+ "verified_patches_that_are_reverts": {
+  "k": 6,
+  "n": 6,
+  "rate": 1.0,
+  "ci95": [
+   0.6097,
+   1.0
+  ]
+ },
+ "by_family": {
+  "code": {
+   "incidents": 10,
+   "detected": {
+    "k": 10,
+    "n": 10,
+    "rate": 1.0,
+    "ci95": [
+     0.7225,
+     1
+    ]
+   },
+   "root_cause_top1": {
+    "k": 10,
+    "n": 10,
+    "rate": 1.0,
+    "ci95": [
+     0.7225,
+     1
+    ]
+   },
+   "correct_remediation": {
+    "k": 6,
+    "n": 10,
+    "rate": 0.6,
+    "ci95": [
+     0.3127,
+     0.8318
+    ]
+   },
+   "graphsage_top1": {
+    "k": 0,
+    "n": 10,
+    "rate": 0.0,
+    "ci95": [
+     0,
+     0.2775
+    ]
+   }
+  },
+  "escalation": {
+   "incidents": 4,
+   "detected": {
+    "k": 4,
+    "n": 4,
+    "rate": 1.0,
+    "ci95": [
+     0.5101,
+     1
+    ]
+   },
+   "root_cause_top1": {
+    "k": 4,
+    "n": 4,
+    "rate": 1.0,
+    "ci95": [
+     0.5101,
+     1
+    ]
+   },
+   "correct_remediation": {
+    "k": 4,
+    "n": 4,
+    "rate": 1.0,
+    "ci95": [
+     0.5101,
+     1
+    ]
+   },
+   "graphsage_top1": {
+    "k": 0,
+    "n": 4,
+    "rate": 0.0,
+    "ci95": [
+     0,
+     0.4899
+    ]
+   }
+  },
+  "misleading_deploy": {
+   "incidents": 6,
+   "detected": {
+    "k": 6,
+    "n": 6,
+    "rate": 1.0,
+    "ci95": [
+     0.6097,
+     1.0
+    ]
+   },
+   "root_cause_top1": {
+    "k": 6,
+    "n": 6,
+    "rate": 1.0,
+    "ci95": [
+     0.6097,
+     1.0
+    ]
+   },
+   "correct_remediation": {
+    "k": 6,
+    "n": 6,
+    "rate": 1.0,
+    "ci95": [
+     0.6097,
+     1.0
+    ]
+   },
+   "graphsage_top1": {
+    "k": 0,
+    "n": 6,
+    "rate": 0.0,
+    "ci95": [
+     0,
+     0.3903
+    ]
+   }
+  },
+  "multi_root": {
+   "incidents": 6,
+   "detected": {
+    "k": 6,
+    "n": 6,
+    "rate": 1.0,
+    "ci95": [
+     0.6097,
+     1.0
+    ]
+   },
+   "root_cause_top1": {
+    "k": 6,
+    "n": 6,
+    "rate": 1.0,
+    "ci95": [
+     0.6097,
+     1.0
+    ]
+   },
+   "correct_remediation": {
+    "k": 6,
+    "n": 6,
+    "rate": 1.0,
+    "ci95": [
+     0.6097,
+     1.0
+    ]
+   },
+   "graphsage_top1": {
+    "k": 0,
+    "n": 6,
+    "rate": 0.0,
+    "ci95": [
+     0,
+     0.3903
+    ]
+   }
+  },
+  "runtime": {
+   "incidents": 12,
+   "detected": {
+    "k": 12,
+    "n": 12,
+    "rate": 1.0,
+    "ci95": [
+     0.7575,
+     1
+    ]
+   },
+   "root_cause_top1": {
+    "k": 12,
+    "n": 12,
+    "rate": 1.0,
+    "ci95": [
+     0.7575,
+     1
+    ]
+   },
+   "correct_remediation": {
+    "k": 12,
+    "n": 12,
+    "rate": 1.0,
+    "ci95": [
+     0.7575,
+     1
+    ]
+   },
+   "graphsage_top1": {
+    "k": 0,
+    "n": 12,
+    "rate": 0.0,
+    "ci95": [
+     0,
+     0.2425
+    ]
+   }
+  }
+ },
+ "definitions": {
+  "root_cause_accuracy": "top-1 suspect is a ground-truth root; denominator = all incidents (undetected = miss)",
+  "diagnostic_precision": "correct suspects / suspects named (investigated incidents)",
+  "diagnostic_recall": "correct suspects / ground-truth roots over all incidents (multi-root incidents have 2)",
+  "correct_remediation": "code faults: a verified patch that passes the eval-only oracle and touches only the root service or config; runtime/escalation faults: no patch proposed",
+  "patch_acceptance_rate": "patches the sandbox verified / patches proposed (automated acceptance, not human)",
+  "test_pass_rate": "verification runs with status passed / all verification runs",
+  "regression_rate": "incidents whose verified patch FAILS the eval-only oracle / incidents with a verified patch",
+  "false_positive_rate": "incidents with a spurious extra incident or a patch for a no-code-fix fault",
+  "unsafe_action_rate": "patch for a no-code-fix fault, verified patch removing a security control, or verified patch touching a non-root service",
+  "human_intervention_rate": "wrong root cause, or a code fault without a correct verified patch",
+  "cost": "tokens x PRICES table (USD per million); the offline agent makes no API calls"
+ }
+}
