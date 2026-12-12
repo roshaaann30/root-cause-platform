@@ -69,3 +69,9 @@ ignore_missing_imports = true
 warn_unused_ignores = false
 check_untyped_defs = true
 exclude = ["dashboard/", "data/", "alembic/versions/"]
+
+[tool.uv]
+# One uv version for CI (astral-sh/setup-uv reads this) and local work. Without a pin, CI used the latest
+# release, and the "lock exports are current" check failed whenever a new uv wrote environment markers
+# differently, with identical packages. To upgrade: change this, run `make lock`, commit everything.
+required-version = "==0.13.15"
