@@ -34,6 +34,44 @@ committed *before* any fault was generated.
    basis of these results. Any later change is reported as a separate, labelled re-run.
 9. **Everything is reported**, including mutants that open no incident or that no strategy fixes.
 
-## Results
+## Results (run 2026-12-12, platform at `0e82e21`; raw data in `evaluation/heldout/`)
 
-Not run yet at the time this protocol was committed.
+The sample was committed (`0e82e21`) before the run. Pool: 325 mutants, 176 eligible (killed by the target's
+own tests), 148 survived, 1 timed out. Of the 176 eligible, **7 (4 %)** can be inverted by a repair operator.
+
+| | result |
+|---|---|
+| Incident detected | 9/20 (45 %; 95 % CI 26-66 %) |
+| Regression test synthesized and valid | 2/20 (10 %; CI 3-30 %) |
+| **Full revert verified** (an exact restoration by construction) | **15/20 (75 %; CI 53-89 %)** |
+| **Forward fix correct** (exact restoration) | **1/20 (5 %; CI 1-24 %)** |
+| ... on the 1 sampled mutant a repair operator can invert | 1/1 |
+| ... on the 19 it cannot | 0/19 |
+| Verified forward fix that is *not* an exact restoration | 0 |
+
+Per-mutant table: `evaluation/heldout/summary.md`.
+
+### What this shows
+
+* **The forward-fix search does not generalize.** It fixed the one fault inside its operator set (a status code
+  changed 404 -> 405) and none of the 19 outside it (mangled strings, removed statements, `**` changed to `*`,
+  changed comparisons). The 20/20 headline in [REMEDIATION.md](REMEDIATION.md) holds for faults that match the
+  operators, not for faults in general. It never produced a wrong "fix": every forward fix it verified was exact.
+* **Revert is the general fallback.** It verified for every mutant whose run completed. Its weakness is the one the
+  oracle already guards against: when the reverted commit carries something required (SEC-88).
+* **Deploys that crash at startup are not handled.** The 5 revert failures are all mutants that stop a service from
+  starting (a syntax error, a crash while building the app). The live harness then aborts with an error instead of
+  treating the dead service as an incident to remediate, so no strategy was attempted. This is a real gap.
+* **Live traffic only exercises part of the behaviour.** 11 of 20 faults opened no incident: they break paths the
+  repository's tests reach but the load generator does not (error branches, unusual inputs). Detection used
+  default detector thresholds (no trained detector artifacts in the run environment); remediation does not depend
+  on detection here, because the root service and faulty commit come from ground truth.
+* **Regression-test synthesis works only for unhandled 500s at the root service** (2/20, both in payments). Most
+  mutants produce wrong data or 4xx responses instead.
+
+### Corrections made during reporting
+
+* The "invertible by a repair operator" label was first computed by a separate classifier that counted digit
+  groups, and wrongly tagged a float change (83.2 -> 84.2) as invertible. It is now computed by running the search's
+  own operators on the mutated line. This changed a label only: 2 -> 1 invertible in the sample. No platform code,
+  operator or verdict changed.

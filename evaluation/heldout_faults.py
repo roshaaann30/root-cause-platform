@@ -48,12 +48,11 @@ def _mutation_type(before: str, after: str) -> str:
 
 
 def _invertible_by_repair(before: str, after: str, mtype: str) -> bool:
-    """Can one of forward_fix's operators turn ``after`` back into ``before`` exactly?"""
-    if mtype == "number":
-        nb, na = [int(x) for x in re.findall(r"\d+", before)], [int(x) for x in re.findall(r"\d+", after)]
-        diffs = [(x, y) for x, y in zip(nb, na, strict=False) if x != y]
-        return len(diffs) == 1 and abs(diffs[0][0] - diffs[0][1]) == 1 and min(diffs[0]) >= 1
-    return (".lower()" in after and ".upper()" in before) or (".upper()" in after and ".lower()" in before)
+    """Can one of forward_fix's operators turn ``after`` back into ``before`` exactly? Computed with the
+    search's own operator code, so the label cannot drift from what the search actually tries."""
+    from services.remediation.forward_fix import _mutations
+
+    return any(new.rstrip("\n") == before.rstrip("\n") for _, new in _mutations(after))
 
 
 def collect(target: Path, out: Path) -> None:
@@ -252,6 +251,10 @@ def summarize(rows: list[dict[str, Any]], statuses: dict[str, int] | None) -> st
 
 def run(out: Path, baseline_s: float, fault_s: float, rps: float) -> None:
     data = json.loads((out / "mutants.json").read_text())
+    for m in data["eligible"]:  # recompute the label from the repair operators (see _invertible_by_repair)
+        m["invertible_by_repair"] = bool(m["before"]) and _invertible_by_repair(
+            m["before"], m["after"], m["type"]
+        )
     by_id = {m["id"]: m for m in data["eligible"]}
     sample = json.loads((out / "sample.json").read_text())["ids"]
     log = out / "runs.jsonl"
@@ -291,6 +294,8 @@ def run(out: Path, baseline_s: float, fault_s: float, rps: float) -> None:
             f"forward={'exact' if fw.get('exact_restoration') else ('found' if fw['found'] else 'none')} {row['duration_s']}s",
             flush=True,
         )
+    for r in rows:  # same recomputation for rows already on disk
+        r["invertible_by_repair"] = by_id[r["id"]]["invertible_by_repair"]
     (out / "summary.md").write_text(summarize(rows, data.get("statuses")))
     print(summarize(rows, data.get("statuses")))
 
