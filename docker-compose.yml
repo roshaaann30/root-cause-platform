@@ -9,6 +9,8 @@
 #           namespace/mount syscalls the rootless sandbox needs (infrastructure/docker/seccomp-worker.json).
 #           AppArmor's docker-default profile denies mount(2), so the worker runs unconfined by AppArmor;
 #           it still holds no capabilities and has no route to the internet (internal network).
+#           Docker's /proc masking is lifted for the worker (systempaths=unconfined) so the sandbox can
+#           mount its own /proc; see the comment on the worker service.
 #   Previously the API ran as root with CAP_SYS_ADMIN and seccomp/AppArmor disabled.
 x-hardening: &hardening
   read_only: true
@@ -89,6 +91,12 @@ services:
       - "no-new-privileges:true"
       - "seccomp=./infrastructure/docker/seccomp-worker.json"
       - "apparmor=unconfined"
+      # Docker over-mounts parts of /proc (kcore, keys, sysrq-trigger, ...). The kernel refuses a fresh
+      # procfs mount inside a user namespace while any of /proc is hidden that way, so the sandbox's
+      # `unshare --mount-proc` fails with EPERM. This lifts Docker's /proc and /sys masking for the worker
+      # only; it holds no capabilities and runs as uid 10001, so those files stay unreadable/unwritable
+      # by normal permission checks.
+      - "systempaths=unconfined"
     tmpfs:
       - "/tmp:size=256m,mode=1777"
       - "/var/tmp/rcp-sandbox:size=1g,uid=10001,gid=10001,mode=0700"
