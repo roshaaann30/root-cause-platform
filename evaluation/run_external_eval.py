@@ -59,7 +59,6 @@ def rank_case(case_dir: Path, window_s: int = 5) -> dict[str, Any]:
     for h in METHODS_HEURISTIC:
         scores = HEURISTICS[h](x, ei, kinds, rng)
         ranks[h] = int((np.argsort(-scores) == root).nonzero()[0][0]) + 1
-    ranks["random"] = int(rng.permutation(len(names)).tolist().index(root)) + 1
     return {
         "case": case.name,
         "system": case.system,
@@ -91,6 +90,14 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "overall": {m: metrics([r["ranks"][m] for r in ok if m in r["ranks"]]) for m in methods},
         "by_system_fault": {},
     }
+    # exact chance level (a uniformly random ranking), from each case's number of services
+    ns = [r["n_services"] for r in ok]
+    out["overall"]["chance"] = {
+        "n": len(ns),
+        "AC@1": float(np.mean([1 / n for n in ns])),
+        "AC@3": float(np.mean([min(3, n) / n for n in ns])),
+        "Avg@5": float(np.mean([np.mean([min(k, n) / n for k in range(1, 6)]) for n in ns])),
+    }
     groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for r in ok:
         groups[f"{r['system']}/{r['fault']}"].append(r)
@@ -113,7 +120,7 @@ def main() -> None:
     ap.add_argument("--cases", type=Path, required=True)
     ap.add_argument("--out", type=Path, default=Path("evaluation/results/rcaeval"))
     a = ap.parse_args()
-    dirs = sorted(p for p in a.cases.iterdir() if p.is_dir())
+    dirs = sorted(p for p in a.cases.iterdir() if p.is_dir() and not p.name.startswith("."))
     if not dirs:
         raise SystemExit(f"no case directories under {a.cases}")
     rows = [rank_case(d) for d in dirs]
