@@ -158,6 +158,9 @@ jobs:
             "import os, rcp.config; assert os.geteuid() == 10001; print('ok', rcp.config.get_settings().sandbox_backend)"
           docker run --rm --entrypoint sh rcp-platform:ci -c 'test ! -w /app && test -w /var/lib/rcp'
           docker run --rm --entrypoint sh rcp-platform:ci -c '! env | grep -iE "password|secret|api_key=."'
+      # same as compose-smoke: Ubuntu 24.04 restricts unprivileged user namespaces through AppArmor
+      - name: allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: worker sandbox works as uid 10001 with only the worker seccomp profile
         run: |
           docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges \
